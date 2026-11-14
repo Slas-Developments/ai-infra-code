@@ -22,3 +22,28 @@
 - **`record-rule` / `.ai/rules`:** el agente registraba convenciones con `record-rule` en `.ai/rules`. NEXO ahora propone rules de negocio en `.claude/rules/business/` (ver PROPUESTA §4.5). `infer-conventions` sigue como disparador bajo demanda.
 - El agente excluía `seo-architecture-pattern` (del agente `seo-technical-expert`): no se migra aquí; decidir su destino aparte.
 - Color del agente: `red` → `purple` (NEXO).
+
+## slas-laravel: ATLAS, service-repository, api-contract, lupa-laravel, rules/backend (origen: skills/architecture-service-repository-pattern, skills/code-review-backend, agents/fullstack-laravel-react.md — parte backend)
+
+- Borrar `skills/architecture-service-repository-pattern/` y `skills/code-review-backend/` al instalar slas-laravel. La parte backend de `fullstack-laravel-react` queda cubierta por NEXO (precarga `slas-laravel:service-repository`); ATLAS no aplica a un monolito salvo tareas solo de backend.
+- **Al `project-profile` → módulo de referencia:** `users` — `app/Http/Controllers/Admin/UserController.php`, `app/Services/User/UserService.php`, `app/Repositories/User/UserRepository.php`, `app/DTOs/User/UserDTO.php`, `app/Filters/User/UserQueryFilter.php`. Modelo canónico: `app/Models/UserProfile.php`.
+- **Al `project-profile` → convenciones propias:**
+  - Permisos `{modulo}.{accion}`: módulo en plural, separador punto, acciones del `Route::resource` + propias en `snake_case` (`users.assign_permissions`). Seeder: `database/seeders/PermissionsSeeder.php`. (focusbusiness usa `{recurso}_{accion}`: por eso la convención salió del plugin.)
+  - Flash: `Inertia::flash('toast', ['type' => 'success|error', 'message' => __('messages.*')])` + `back()`.
+  - Paginación: `PaginateFilterService::paginate(Builder)`. Método de listado del Repository: `getFilteredQuery(array $filters): Builder` (el plugin usa `search()` como ejemplo; declarar el nombre real).
+  - Concerns de validación compartida en `app/Concerns/` (`UserValidationRules`, `BranchValidationRules`).
+  - Modelos con atributos de Eloquent de Laravel 13 (`#[Fillable]`, `#[Hidden]`) + docblock `@property` completo (PHPStan nivel 7). El plugin lo deja condicionado a la versión.
+  - Comando de formato del agente: `vendor/bin/pint --dirty --format agent`.
+- **Al `project-profile` → desviaciones aprobadas:**
+  - Scope de dominio aceptado en el modelo: `#[Scope] inBranches()` en `User`, `AtmRegister`, `AtmSession`, `Warehouse`, `Expense` (venía de `.ai/rules/support.md`).
+  - ATM: las Form Requests de mutación en `app/Http/Requests/Atm/**` autorizan `atm.operate` con el trait `App\Concerns\AuthorizesAtmOperation`; sus Controllers no repiten `abort_if`. Excepción: `SupervisedCloseAtmSessionRequest` (panel admin) no usa el trait. Las acciones ATM con `Request` plano sí llevan `abort_if`. Pasar también a `.claude/rules/business/` (venía de `.ai/rules/controllers-atm.md` y `requests-atm.md`).
+  - Código del starter kit fuera de la review: `app/Actions/Fortify/`, `app/Http/Controllers/Settings/`.
+- **Al `project-profile` → estructuras que no existen:** `app/Jobs/` (B16 = n/a), `app/Http/Resources/` (el contrato son las props de Inertia).
+- **A `.claude/rules/business/`:**
+  - Los permisos se asignan también directo al usuario: un rol sin un permiso (p. ej. `cashier` sin `atm.operate` o `natural_clients.create`) **no** es hallazgo; no proponer migraciones para heredar permisos del rol.
+  - El DNI es la contraseña inicial del usuario: nunca loguear datos del request (refuerza B10).
+- **Deuda conocida (al perfil):** `BranchService::getAll()` consulta `Branch::with(...)` directo; `BranchController::index()` consulta `State`/`City` inline.
+- **Contradicciones resueltas en el plugin:**
+  - DTOs: aquí tenían propiedades en snake_case y `fromRequest()`. El plugin fija camelCase con mapeo en `toArray()` (más estricto, PSR) y named constructor por operación si los payloads difieren. Decidir si los DTOs existentes se migran o se declara la desviación en el perfil.
+  - Tests: aquí la estructura era `tests/Feature/{Module}/` sin `actions/` ni grupos. El estándar del plugin es `tests/Feature/{Module}/actions/{Module}{Action}Test.php` + `->group()`. Adoptarlo en tests nuevos o declarar la desviación.
+  - `try/catch` en todas las acciones del Controller y del Service, log de dos líneas, `$exception`, `catch` tipado de NotFound antes del genérico y `abort_if` fuera del `try`: venía de aquí y se adoptó como regla general (la opción más estricta).

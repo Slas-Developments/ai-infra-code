@@ -27,3 +27,30 @@
 - **Contradicción descartada:** el `react-best-practices` de focusbusiness incluía texto copiado de evalia ("No hay Inertia en este proyecto", "Redux solo para theme y route", ejemplos `IAppointment`). No aplica a focusbusiness; no se migró.
 - Las secciones de **duplicación** y **nombres** del code-review (§9, §10) quedaron como bloqueantes genéricos F5 y F6 de `slas-react:lupa-react`.
 - La guía de landing pages (Hero → Value Proposition → … → Footer, `<Head>` de Inertia) no se migró a plugin; si el proyecto tiene landing, llevarla al profile.
+
+## slas-laravel: ATLAS, service-repository, api-contract, lupa-laravel, rules/backend (origen: skills/architecture-service-repository-pattern, skills/code-review-backend, skills/laravel-best-practices, skills/i18n-and-permissions)
+
+- Borrar `skills/architecture-service-repository-pattern/` y `skills/code-review-backend/` al instalar slas-laravel. **`skills/laravel-best-practices/` es una copia a mano**: borrarla e instalar Boost 2.x, que genera la versión oficial (PROPUESTA §3). `i18n-and-permissions` se mantiene como skill del proyecto o pasa a `.claude/rules/business/` (de ella solo se llevaron al plugin las ideas genéricas: paridad de locales, el backend como fuente de verdad de permisos y "ocultar en la UI no es seguridad").
+- **Verificar la versión de Laravel (12):** el plugin exige `#[Bind]` en la interfaz; confirmar que la versión instalada trae `Illuminate\Container\Attributes\Bind`. Si no, declarar en el perfil dónde se registran los bindings.
+- **Al `project-profile` → módulo de referencia:** `Branch` (`app/{Models,Repositories,Services,DTOs,Filters}/Branch/*` + `BranchController`); `ReceivingWallet` como ejemplo más reciente.
+- **Al `project-profile` → convenciones propias:**
+  - Permisos Spatie `{recurso}_{accion}` en snake_case (`branch_view`, `receiving_wallet_create`…), sembrados en `PermissionsSeeder`; middleware `role:admin`, `role:atm_operator`.
+  - Flash: `redirect()->route(...)->with('success', __('messages.*'))`.
+  - Modelos con `protected $fillable` / `$casts` (Laravel 12, sin atributos de Eloquent): forma vigente del proyecto.
+  - Form Requests `{Module}{Accion}Request` (`BranchStoreRequest`).
+  - Enums con sufijo `Enum` salvo `UserType` (no se persiste).
+  - Listado del Repository: `getFilteredQuery(array): Builder`; paginación `PaginateFilterService`.
+  - Helpers y bases a reutilizar (redundancia): `PaginateFilterService`, `BaseRepository`, `ReceiptNumberHelper`, `DateTimeHelper`.
+  - Formato: Pint vía `composer lint`; BD de test PostgreSQL `focusbusiness_test` con `LazilyRefreshDatabase` global.
+  - Tests en `tests/Feature/{Module}/actions/{Module}{Accion}Test.php` con `->group()`: coincide con el estándar del plugin.
+- **Al `project-profile` → áreas de riesgo con test obligatorio** (fila "dominio crítico" de `lupa-laravel/references/tests.md`): transacciones, aprobaciones, fees, estados, verificación on-chain, wallets, permisos.
+- **Al `project-profile` → jobs:** invariante `TRON_JOB_TIMEOUT > QUEUE_RETRY_AFTER` (recomendado 150 > 90).
+- **A `.claude/rules/business/` (o skill `tron-transaction-domain`):** ciclo de estados `draft → pending_review → confirmed → processing → approved` sin saltos; comparar contra `TransactionStatusEnum`, nunca strings; montos en `decimal`/string con bcmath; cambios de estado con dinero dentro de `DB::transaction()`; la API key de TRON nunca al front (proxy `/tron/*`); no aprobar sin despachar `VerifyTronTransaction`; fee limits desde `config/tron.php`; `failed_on_chain` / `verification_timeout` registran `failure_reason` en `notes`; batch de 2–100 y un solo batch pendiente; `Http::fake()` para TronGrid / GasFree; `Event::fake()` rompe `receipt_number`.
+- **A `.claude/rules/business/`:** branch scoping — usuarios no admin restringidos a su primera sede vía `branch_users`, aplicado en backend. Roles `admin`, `cashier`, `employee`, `atm_operator` (admin con todos los permisos; el resto se asigna por usuario). Operaciones lentas o de red (consultas on-chain) siempre en Jobs.
+- **Al `project-profile` → i18n:** namespaces de `lang/{es,en}/` (`common`, `messages`, `errors`, módulos, `validation/`); `useLang()` / `tr()`; tipo `LangShape` en `resources/js/types/lang.ts`; `use-datetime` con `appTimezone` (`America/Caracas`); `LocaleController` / `LocaleService`.
+- **Deuda conocida (al perfil):** `ReceivingWalletController::index()` inyecta `NetworkRepositoryInterface`; `ReceivingWalletService::isReferencedByTransactions()` usa `DB::table('transactions')`; `BranchController::index()` consulta `State`/`City` inline; migración `add_unique_incoming_tx_hash_index_to_transactions_table` debe contemplar `incoming_tx_hash` nulo o duplicado.
+- **Contradicciones resueltas en el plugin:**
+  - Este repo no exigía `try/catch` en Controller y Service; se adoptó la regla de todoqueso (más estricta): `try/catch (Exception $exception)` en todas las acciones y operaciones, Service re-lanza, log de dos líneas.
+  - El review sugería `Inertia::lazy()` para shared props costosas; en Inertia v3 está eliminado. El plugin remite a la API de la versión instalada (`inertia-react-development`). Confirmar la versión de Inertia.
+  - Nomenclatura y redundancia eran secciones bloqueantes propias: quedan como B11 y B12 del §0 de `lupa-laravel`.
+  - Controller en singular (`TransactionController`): se adoptó como estándar (evalia decía "plural" en su tabla pero sus ejemplos eran singulares).
