@@ -3,7 +3,7 @@
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/ai-infra.js\" session-start", "timeout": 60 }
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/ai-infra.cjs\" session-start", "timeout": 60 }
         ]
       }
     ],
@@ -11,7 +11,7 @@
       {
         "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/ai-infra.js\" guard", "timeout": 15 }
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/ai-infra.cjs\" guard", "timeout": 15 }
         ]
       }
     ],
@@ -19,7 +19,7 @@
       {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/ai-infra.js\" post-edit", "timeout": 90 }
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/ai-infra.cjs\" post-edit", "timeout": 90 }
         ]
       }
     ],
@@ -27,7 +27,7 @@
       {
         "matcher": "^slas-(inertia:nexo|laravel:atlas|spa:iris|mobile:nova)$",
         "hooks": [
-          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/ai-infra.js\" quality-gate", "timeout": 360 }
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/ai-infra.cjs\" quality-gate", "timeout": 360 }
         ]
       }
     ]

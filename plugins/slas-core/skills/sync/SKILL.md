@@ -11,7 +11,7 @@ ai-infra sync
 ai-infra mirror
 ```
 
-Si `ai-infra` no está en el PATH, usa `node .ai-infra/bin/ai-infra.js`.
+Si `ai-infra` no está en el PATH, usa `node .ai-infra/bin/ai-infra.cjs`.
 
 - `.claude/rules/rules-infra/` queda idéntica a las rules de los plugins activos: se crean las nuevas, se actualizan las cambiadas y se eliminan las que ya no existen.
 - **Nunca edites `rules-infra/` a mano**: los cambios se proponen en el repo ai-infra-code.

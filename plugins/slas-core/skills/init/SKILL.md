@@ -15,7 +15,7 @@ Argumentos: `$ARGUMENTS`
 ai-infra init --prefix <PREFIJO> [--stack <stack>] [--ref <rama-del-marketplace>]
 ```
 
-Si el comando `ai-infra` no está en el PATH, usa `node .ai-infra/bin/ai-infra.js` o la ruta del plugin.
+Si el comando `ai-infra` no está en el PATH, usa `node .ai-infra/bin/ai-infra.cjs` o la ruta del plugin.
 
 - Sin `--prefix` y sin `.claude/ai-infra.json` previo, pregunta el prefijo de tarea del proyecto (p. ej. `FB`, `TQ`).
 - El stack se detecta solo (`composer.json` / `package.json`); confírmalo con la persona si hay duda.

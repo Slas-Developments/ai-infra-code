@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ai-infra-code CLI: sync de rules, espejo multi-IA, verificación, guardias y git hooks.
-// Un solo archivo sin dependencias: se copia a cada proyecto en .ai-infra/bin/ai-infra.js.
+// Un solo archivo sin dependencias: se copia a cada proyecto en .ai-infra/bin/ai-infra.cjs.
 'use strict';
 
 const fs = require('fs');
@@ -285,15 +285,15 @@ function buildMirror(project, infraRoot, version) {
     }
   }
 
-  const guardCmd = 'node .ai-infra/bin/ai-infra.js guard';
+  const guardCmd = 'node .ai-infra/bin/ai-infra.cjs guard';
   const hookConfig = { hooks: { PreToolUse: [{ matcher: '.*', hooks: [{ type: 'command', command: guardCmd }] }] } };
   if (targets.has('codex')) put('.codex/hooks.json', JSON.stringify(hookConfig, null, 2) + '\n');
   if (targets.has('factory')) put('.factory/hooks.json', JSON.stringify(hookConfig, null, 2) + '\n');
   if (targets.has('gemini')) put('GEMINI.md', `${header(version, 'AGENTS.md')}\n@./AGENTS.md\n`);
 
-  put('.ai-infra/bin/ai-infra.js', fs.readFileSync(__filename, 'utf8'));
+  put('.ai-infra/bin/ai-infra.cjs', fs.readFileSync(__filename, 'utf8'));
   for (const hook of ['pre-push', 'pre-commit']) {
-    put(`.githooks/${hook}`, `#!/bin/sh\n# generado por ai-infra-code v${version} — no editar\nexec node .ai-infra/bin/ai-infra.js ${hook} "$@"\n`);
+    put(`.githooks/${hook}`, `#!/bin/sh\n# generado por ai-infra-code v${version} — no editar\nexec node .ai-infra/bin/ai-infra.cjs ${hook} "$@"\n`);
   }
 
   const agentsBlock = buildAgentsBlock(project, version, alwaysRules, pathRules, agentList, skills, targets);

@@ -11,7 +11,7 @@ argument-hint: "[--check]"
 ai-infra mirror $ARGUMENTS
 ```
 
-Si `ai-infra` no está en el PATH, usa `node .ai-infra/bin/ai-infra.js`.
+Si `ai-infra` no está en el PATH, usa `node .ai-infra/bin/ai-infra.cjs`.
 
 ## Qué genera
 
