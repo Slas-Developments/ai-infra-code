@@ -1,0 +1,717 @@
+#!/usr/bin/env node
+// ai-infra-code CLI: sync de rules, espejo multi-IA, verificación, guardias y git hooks.
+// Un solo archivo sin dependencias: se copia a cada proyecto en .ai-infra/bin/ai-infra.js.
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { execSync, spawnSync, spawn } = require('child_process');
+
+const MARKETPLACE = 'slas-ai-infra-code';
+const DEFAULT_TARGETS = ['codex', 'kiro', 'grok_build', 'cursor', 'copilot', 'factory', 'gemini', 'amp'];
+const DEFAULT_PROTECTED = ['main', 'develop', 'qa'];
+const DEV_AGENTS_RE = /^slas-(inertia:nexo|laravel:atlas|spa:iris|mobile:nova)$/;
+
+// ---------- utilidades ----------
+
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
+const toPosix = (p) => p.split(path.sep).join('/');
+const exists = (p) => { try { fs.accessSync(p); return true; } catch { return false; } };
+const readText = (p) => (exists(p) ? fs.readFileSync(p, 'utf8') : null);
+const readJson = (p, fallback = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return fallback; } };
+const writeJson = (p, data) => writeText(p, JSON.stringify(data, null, 2) + '\n');
+
+function writeText(p, content) {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, content);
+}
+
+function walk(dir, filter = () => true) {
+  const out = [];
+  if (!exists(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(full, filter));
+    else if (filter(full)) out.push(full);
+  }
+  return out.sort();
+}
+
+function sh(cmd, cwd) {
+  try { return execSync(cmd, { cwd, stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8' }).trim(); } catch { return ''; }
+}
+
+function readStdin() {
+  try { return fs.readFileSync(0, 'utf8'); } catch { return ''; }
+}
+
+function parseFrontmatter(text) {
+  const src = text.replace(/^﻿/, '');
+  if (!src.startsWith('---')) return { data: {}, body: src, raw: '' };
+  const end = src.indexOf('\n---', 3);
+  if (end === -1) return { data: {}, body: src, raw: '' };
+  const raw = src.slice(3, end).replace(/^\r?\n/, '');
+  const body = src.slice(end + 4).replace(/^[^\n]*\n/, '');
+  const data = {};
+  let listKey = null;
+  for (const line of raw.split(/\r?\n/)) {
+    const item = line.match(/^\s+-\s+(.*)$/);
+    if (item && listKey) { data[listKey].push(unquote(item[1].replace(/\s+#.*$/, ''))); continue; }
+    const kv = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
+    if (!kv) continue;
+    const [, key, value] = kv;
+    if (value === '') { data[key] = []; listKey = key; continue; }
+    listKey = null;
+    if (/^\[.*\]$/.test(value)) data[key] = value.slice(1, -1).split(',').map((v) => unquote(v.trim())).filter(Boolean);
+    else data[key] = unquote(value);
+  }
+  return { data, body, raw };
+}
+
+function unquote(v) {
+  const t = v.trim();
+  return (t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'")) ? t.slice(1, -1) : t;
+}
+
+const asList = (v) => (Array.isArray(v) ? v : v ? String(v).split(',').map((s) => s.trim()).filter(Boolean) : []);
+const stripGeneratedComments = (body) => body.replace(/^<!--\s*ai-infra-code:[^>]*-->\s*\r?\n?/gm, '').trim();
+
+// ---------- contexto del proyecto ----------
+
+function findProjectRoot(start) {
+  let dir = path.resolve(start || process.env.CLAUDE_PROJECT_DIR || process.cwd());
+  for (;;) {
+    if (exists(path.join(dir, '.claude', 'ai-infra.json')) || exists(path.join(dir, '.git'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) return path.resolve(start || process.cwd());
+    dir = parent;
+  }
+}
+
+function loadProject(root) {
+  const config = readJson(path.join(root, '.claude', 'ai-infra.json'), null);
+  const settings = readJson(path.join(root, '.claude', 'settings.json'), {});
+  const boost = readJson(path.join(root, 'boost.json'), null);
+  const enabled = Object.entries(settings.enabledPlugins || {})
+    .filter(([key, on]) => on && key.endsWith('@' + MARKETPLACE))
+    .map(([key]) => key.split('@')[0]);
+  const plugins = enabled.length ? enabled : (config && config.plugins) || [];
+  return { root, config, settings, boost, plugins };
+}
+
+function findInfraRoot(project) {
+  const candidates = [
+    process.env.AI_INFRA_ROOT,
+    project && project.config && project.config.infraRoot,
+  ];
+  let dir = __dirname;
+  for (let i = 0; i < 6; i++) { candidates.push(dir); dir = path.dirname(dir); }
+  candidates.push(path.join(os.homedir(), '.claude', 'plugins', 'marketplaces', MARKETPLACE));
+  for (const c of candidates) {
+    if (c && exists(path.join(c, '.claude-plugin', 'marketplace.json')) && exists(path.join(c, 'plugins', 'slas-core'))) return c;
+  }
+  return null;
+}
+
+function infraVersion(infraRoot) {
+  const local = readJson(path.join(__dirname, '..', '.claude-plugin', 'plugin.json'), null);
+  if (local && local.version) return local.version;
+  const core = infraRoot && readJson(path.join(infraRoot, 'plugins', 'slas-core', '.claude-plugin', 'plugin.json'), null);
+  return (core && core.version) || '0.0.0';
+}
+
+function protectedBranches(project) {
+  const git = project && project.config && project.config.git;
+  return (git && git.protected) || DEFAULT_PROTECTED;
+}
+
+// ---------- sync de rules-infra ----------
+
+function cmdSync(args) {
+  const project = loadProject(findProjectRoot(args.project));
+  const infraRoot = findInfraRoot(project);
+  if (!infraRoot) return fail('No encuentro el marketplace ai-infra-code. Define AI_INFRA_ROOT o infraRoot en .claude/ai-infra.json.');
+  const dest = path.join(project.root, '.claude', 'rules', 'rules-infra');
+  const wanted = new Map();
+  for (const plugin of project.plugins) {
+    const src = path.join(infraRoot, 'plugins', plugin, 'rules');
+    for (const file of walk(src, (f) => f.endsWith('.md'))) {
+      wanted.set(toPosix(path.relative(src, file)), fs.readFileSync(file, 'utf8'));
+    }
+  }
+  const changes = [];
+  for (const [rel, content] of wanted) {
+    const target = path.join(dest, rel);
+    if (readText(target) !== content) {
+      changes.push(`${exists(target) ? 'actualizada' : 'nueva'}: rules-infra/${rel}`);
+      if (!args.check) writeText(target, content);
+    }
+  }
+  for (const file of walk(dest, (f) => f.endsWith('.md'))) {
+    const rel = toPosix(path.relative(dest, file));
+    if (!wanted.has(rel)) {
+      changes.push(`eliminada: rules-infra/${rel}`);
+      if (!args.check) fs.unlinkSync(file);
+    }
+  }
+  if (args.check && changes.length) return fail('rules-infra desactualizadas:\n  ' + changes.join('\n  '));
+  if (!args.quiet) console.log(changes.length ? changes.join('\n') : 'rules-infra al día.');
+  return changes;
+}
+
+// ---------- espejo multi-IA ----------
+
+function collectSources(project, infraRoot) {
+  const rules = [];
+  const rulesDir = path.join(project.root, '.claude', 'rules');
+  for (const file of walk(rulesDir, (f) => f.endsWith('.md') && !/README\.md$/i.test(f))) {
+    const rel = toPosix(path.relative(rulesDir, file));
+    const { data, body } = parseFrontmatter(fs.readFileSync(file, 'utf8'));
+    rules.push({
+      id: rel.replace(/\.md$/, '').replace(/[\\/]/g, '-'),
+      source: `.claude/rules/${rel}`,
+      paths: asList(data.paths),
+      body: stripGeneratedComments(body),
+    });
+  }
+
+  const boostSkills = new Set((project.boost && project.boost.skills) || []);
+  const skills = new Map();
+  const agents = new Map();
+  if (infraRoot) {
+    for (const plugin of project.plugins) {
+      const base = path.join(infraRoot, 'plugins', plugin);
+      for (const dir of listDirs(path.join(base, 'skills'))) skills.set(path.basename(dir), { dir, source: `${plugin}:${path.basename(dir)}` });
+      for (const file of walk(path.join(base, 'agents'), (f) => f.endsWith('.md'))) agents.set(path.basename(file, '.md'), { file, source: `${plugin}:${path.basename(file, '.md')}` });
+    }
+  }
+  for (const dir of listDirs(path.join(project.root, '.claude', 'skills'))) {
+    const name = path.basename(dir);
+    if (!boostSkills.has(name)) skills.set(name, { dir, source: `.claude/skills/${name}` });
+  }
+  for (const file of walk(path.join(project.root, '.claude', 'agents'), (f) => f.endsWith('.md'))) {
+    agents.set(path.basename(file, '.md'), { file, source: `.claude/agents/${path.basename(file)}` });
+  }
+  return { rules, skills, agents };
+}
+
+function listDirs(dir) {
+  if (!exists(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(dir, e.name)).sort();
+}
+
+function targetsOf(project) {
+  const fromConfig = project.config && project.config.mirror && project.config.mirror.targets;
+  if (fromConfig && fromConfig.length) return fromConfig;
+  const fromBoost = project.boost && project.boost.agents && project.boost.agents.filter((a) => a !== 'claude_code');
+  return fromBoost && fromBoost.length ? fromBoost : DEFAULT_TARGETS;
+}
+
+function header(version, source) {
+  return `<!-- generado por ai-infra-code v${version} desde ${source} — no editar -->`;
+}
+
+function withHeaderAfterFrontmatter(text, head) {
+  const src = text.replace(/^﻿/, '');
+  if (!src.startsWith('---')) return `${head}\n${src}`;
+  const end = src.indexOf('\n---', 3);
+  const close = src.indexOf('\n', end + 4);
+  if (close === -1) return `${src}\n${head}\n`;
+  return `${src.slice(0, close + 1)}${head}\n${src.slice(close + 1)}`;
+}
+
+function buildMirror(project, infraRoot, version) {
+  const targets = new Set(targetsOf(project));
+  const { rules, skills, agents } = collectSources(project, infraRoot);
+  const files = new Map();
+  const put = (rel, content) => files.set(toPosix(rel), content);
+
+  const pathRules = rules.filter((r) => r.paths.length);
+  const alwaysRules = rules.filter((r) => !r.paths.length);
+
+  for (const r of pathRules) {
+    put(`.ai-infra/rules/${r.id}.md`, `${header(version, r.source)}\n# ${r.id}\n\nAplica a: ${r.paths.map((p) => `\`${p}\``).join(', ')}\n\n${r.body}\n`);
+  }
+
+  const skillTargets = [];
+  if (['codex', 'amp', 'factory', 'cursor', 'copilot', 'gemini', 'antigravity'].some((t) => targets.has(t))) skillTargets.push('.agents/skills');
+  if (targets.has('kiro')) skillTargets.push('.kiro/skills');
+  if (targets.has('grok_build')) skillTargets.push('.grok/skills');
+  for (const [name, skill] of skills) {
+    for (const file of walk(skill.dir)) {
+      const rel = toPosix(path.relative(skill.dir, file));
+      let content = fs.readFileSync(file, 'utf8');
+      if (rel === 'SKILL.md') content = withHeaderAfterFrontmatter(content, header(version, skill.source));
+      for (const t of skillTargets) put(`${t}/${name}/${rel}`, content);
+    }
+  }
+
+  const agentList = [];
+  for (const [name, agent] of agents) {
+    const { data, body } = parseFrontmatter(fs.readFileSync(agent.file, 'utf8'));
+    const description = String(data.description || name).replace(/\s+/g, ' ').trim();
+    const preload = asList(data.skills);
+    const readOnly = /Write|Edit/.test(String(data.disallowedTools || ''));
+    const prompt = [
+      body.trim(),
+      preload.length ? `\n## Skills que debes leer antes de trabajar\n\n${preload.map((s) => `- \`${s.split(':').pop()}\``).join('\n')}` : '',
+      readOnly ? '\n## Restricción\n\nEres de solo lectura: no edites ni crees archivos.' : '',
+    ].join('\n').trim();
+    agentList.push({ name, description, source: agent.source });
+    const head = header(version, agent.source);
+    const mdAgent = (extra = '') => `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n${extra}---\n${head}\n\n${prompt}\n`;
+    if (targets.has('codex')) {
+      put(`.codex/agents/${name}.toml`, `# generado por ai-infra-code v${version} desde ${agent.source} — no editar\nname = ${JSON.stringify(name)}\ndescription = ${JSON.stringify(description)}\ndeveloper_instructions = '''\n${prompt.replace(/'''/g, "''")}\n'''\n`);
+    }
+    if (targets.has('kiro')) put(`.kiro/agents/${name}.md`, mdAgent());
+    if (targets.has('factory')) put(`.factory/droids/${name}.md`, mdAgent());
+    if (targets.has('gemini')) put(`.gemini/agents/${name}.md`, mdAgent());
+    if (targets.has('cursor')) put(`.cursor/agents/${name}.md`, mdAgent(readOnly ? 'readonly: true\n' : ''));
+    if (targets.has('grok_build')) put(`.grok/agents/${name}.md`, mdAgent());
+    if (targets.has('copilot')) put(`.github/agents/${name}.agent.md`, `---\ndescription: ${JSON.stringify(description)}\n---\n${head}\n\n${prompt}\n`);
+  }
+
+  for (const r of pathRules) {
+    if (targets.has('kiro')) {
+      put(`.kiro/steering/${r.id}.md`, `---\ninclusion: fileMatch\nfileMatchPattern: ${JSON.stringify(r.paths)}\n---\n${header(version, r.source)}\n\n${r.body}\n`);
+    }
+    if (targets.has('cursor')) {
+      put(`.cursor/rules/${r.id}.mdc`, `---\ndescription: ${JSON.stringify(r.id)}\nglobs: ${r.paths.join(',')}\nalwaysApply: false\n---\n${header(version, r.source)}\n\n${r.body}\n`);
+    }
+    if (targets.has('copilot')) {
+      put(`.github/instructions/${r.id}.instructions.md`, `---\napplyTo: ${JSON.stringify(r.paths.join(','))}\n---\n${header(version, r.source)}\n\n${r.body}\n`);
+    }
+  }
+
+  const guardCmd = 'node .ai-infra/bin/ai-infra.js guard';
+  const hookConfig = { hooks: { PreToolUse: [{ matcher: '.*', hooks: [{ type: 'command', command: guardCmd }] }] } };
+  if (targets.has('codex')) put('.codex/hooks.json', JSON.stringify(hookConfig, null, 2) + '\n');
+  if (targets.has('factory')) put('.factory/hooks.json', JSON.stringify(hookConfig, null, 2) + '\n');
+  if (targets.has('gemini')) put('GEMINI.md', `${header(version, 'AGENTS.md')}\n@./AGENTS.md\n`);
+
+  put('.ai-infra/bin/ai-infra.js', fs.readFileSync(__filename, 'utf8'));
+  for (const hook of ['pre-push', 'pre-commit']) {
+    put(`.githooks/${hook}`, `#!/bin/sh\n# generado por ai-infra-code v${version} — no editar\nexec node .ai-infra/bin/ai-infra.js ${hook} "$@"\n`);
+  }
+
+  const agentsBlock = buildAgentsBlock(project, version, alwaysRules, pathRules, agentList, skills, targets);
+  return { files, agentsBlock, targets };
+}
+
+function buildAgentsBlock(project, version, alwaysRules, pathRules, agentList, skills, targets) {
+  const claudeMd = readText(path.join(project.root, 'CLAUDE.md')) || '';
+  const projectInstructions = claudeMd
+    .replace(/<laravel-boost-guidelines>[\s\S]*?<\/laravel-boost-guidelines>/g, '')
+    .replace(/<!-- ai-infra:start[\s\S]*?<!-- ai-infra:end -->/g, '')
+    .trim();
+  const parts = [
+    `<!-- ai-infra:start — generado por ai-infra-code v${version} desde .claude/ y CLAUDE.md — no editar este bloque -->`,
+    '# Instrucciones del proyecto (espejo de Claude Code)',
+    '',
+    'La fuente de verdad es la configuración de Claude Code de este repo (`CLAUDE.md` y `.claude/`). Este bloque se regenera solo.',
+  ];
+  if (projectInstructions) parts.push('', '## Instrucciones generales', '', demoteHeadings(projectInstructions));
+  if (alwaysRules.length) {
+    parts.push('', '## Reglas que aplican siempre');
+    for (const r of alwaysRules) parts.push('', demoteHeadings(r.body, 3));
+  }
+  if (pathRules.length) {
+    parts.push('', '## Reglas por ruta', '', 'Antes de crear o editar archivos que coincidan con un patrón, lee la regla indicada:', '', '| Patrón | Regla |', '|---|---|');
+    for (const r of pathRules) parts.push(`| ${r.paths.map((p) => `\`${p}\``).join('<br>')} | \`.ai-infra/rules/${r.id}.md\` |`);
+  }
+  if (agentList.length) {
+    parts.push('', '## Agentes especializados', '', '| Agente | Cuándo usarlo |', '|---|---|');
+    for (const a of agentList) parts.push(`| \`${a.name}\` | ${a.description.replace(/\|/g, '\\|')} |`);
+  }
+  if (skills.size) {
+    parts.push('', '## Skills', '', `Hay ${skills.size} skills en \`.agents/skills/\`${targets.has('kiro') ? ', `.kiro/skills/`' : ''}${targets.has('grok_build') ? ', `.grok/skills/`' : ''}. Lee la skill que corresponda antes de trabajar en su área.`);
+  }
+  parts.push('', '<!-- ai-infra:end -->');
+  return parts.join('\n');
+}
+
+function demoteHeadings(text, minLevel = 3) {
+  const levels = (text.match(/^#+(?= )/gm) || []).map((h) => h.length);
+  if (!levels.length) return text;
+  const shift = Math.max(0, minLevel - Math.min(...levels));
+  return text.replace(/^(#+)(?= )/gm, (h) => '#'.repeat(Math.min(6, h.length + shift)));
+}
+
+function mergeAgentsMd(existing, block) {
+  if (!existing) return block + '\n';
+  if (/<!-- ai-infra:start[\s\S]*?<!-- ai-infra:end -->/.test(existing)) {
+    return existing.replace(/<!-- ai-infra:start[\s\S]*?<!-- ai-infra:end -->/, block);
+  }
+  return `${block}\n\n${existing.trimStart()}`;
+}
+
+function inputsHash(project, version) {
+  const parts = [`v${version}`, JSON.stringify(project.plugins), JSON.stringify(targetsOf(project))];
+  const add = (p) => { const t = readText(p); if (t !== null) parts.push(toPosix(path.relative(project.root, p)), sha(t)); };
+  add(path.join(project.root, 'CLAUDE.md'));
+  add(path.join(project.root, '.claude', 'ai-infra.json'));
+  for (const sub of ['rules', 'skills', 'agents']) {
+    for (const f of walk(path.join(project.root, '.claude', sub))) add(f);
+  }
+  return sha(parts.join('\n'));
+}
+
+function cmdMirror(args) {
+  const project = loadProject(findProjectRoot(args.project));
+  if (!project.config) return fail('Este proyecto no tiene .claude/ai-infra.json. Ejecuta primero: ai-infra init');
+  const lockPath = path.join(project.root, '.ai-infra', 'mirror.lock.json');
+  const lock = readJson(lockPath, { files: {} });
+
+  if (args.check) return checkMirror(project, lock);
+
+  const infraRoot = findInfraRoot(project);
+  if (!infraRoot) return fail('No encuentro el marketplace ai-infra-code para materializar skills y agentes. Define AI_INFRA_ROOT.');
+  const version = infraVersion(infraRoot);
+  const { files, agentsBlock } = buildMirror(project, infraRoot, version);
+  const written = [];
+  const skipped = [];
+  const newLock = { version, inputs: inputsHash(project, version), files: {} };
+
+  for (const [rel, content] of files) {
+    const abs = path.join(project.root, rel);
+    const current = readText(abs);
+    if (current !== null && !(rel in lock.files) && current !== content) { skipped.push(rel); continue; }
+    if (current !== content) { writeText(abs, content); written.push(rel); }
+    newLock.files[rel] = sha(content);
+  }
+  for (const rel of Object.keys(lock.files)) {
+    if (!(rel in newLock.files) && rel !== 'AGENTS.md') {
+      const abs = path.join(project.root, rel);
+      if (exists(abs)) { fs.unlinkSync(abs); written.push(`(eliminado) ${rel}`); pruneEmptyDirs(path.dirname(abs), project.root); }
+    }
+  }
+  const agentsPath = path.join(project.root, 'AGENTS.md');
+  const merged = mergeAgentsMd(readText(agentsPath), agentsBlock);
+  if (readText(agentsPath) !== merged) { writeText(agentsPath, merged); written.push('AGENTS.md'); }
+  newLock.files['AGENTS.md#ai-infra'] = sha(agentsBlock);
+  if (Buffer.byteLength(merged) > 32 * 1024) console.warn('Aviso: AGENTS.md supera 32 KiB (límite de Codex). Recorta CLAUDE.md o rules siempre activas.');
+
+  writeJson(lockPath, newLock);
+  if (!args.quiet) {
+    console.log(`Espejo v${version}: ${written.length} cambio(s), ${Object.keys(newLock.files).length} archivo(s) gestionados.`);
+    if (skipped.length) console.log('Omitidos porque ya existían y no son del espejo:\n  ' + skipped.join('\n  '));
+  }
+  return written;
+}
+
+function pruneEmptyDirs(dir, stop) {
+  while (dir.startsWith(stop) && dir !== stop) {
+    try { if (fs.readdirSync(dir).length) return; fs.rmdirSync(dir); } catch { return; }
+    dir = path.dirname(dir);
+  }
+}
+
+function checkMirror(project, lock) {
+  const problems = [];
+  if (!lock.version) problems.push('No hay espejo generado (.ai-infra/mirror.lock.json).');
+  else {
+    if (inputsHash(project, lock.version) !== lock.inputs) problems.push('La configuración de Claude Code cambió y el espejo no se regeneró.');
+    for (const [rel, hash] of Object.entries(lock.files)) {
+      if (rel === 'AGENTS.md#ai-infra') {
+        const m = (readText(path.join(project.root, 'AGENTS.md')) || '').match(/<!-- ai-infra:start[\s\S]*?<!-- ai-infra:end -->/);
+        if (!m || sha(m[0]) !== hash) problems.push('El bloque ai-infra de AGENTS.md fue editado a mano o falta.');
+        continue;
+      }
+      const t = readText(path.join(project.root, rel));
+      if (t === null) problems.push(`Falta: ${rel}`);
+      else if (sha(t) !== hash) problems.push(`Editado a mano: ${rel}`);
+    }
+  }
+  if (problems.length) return fail('Espejo multi-IA desactualizado:\n  ' + problems.join('\n  ') + '\nRegenera con /slas-core:mirror (o ai-infra mirror) y vuelve a intentar.');
+  console.log('Espejo multi-IA al día.');
+  return [];
+}
+
+// ---------- init ----------
+
+function detectStack(root) {
+  const composer = readJson(path.join(root, 'composer.json'), null);
+  const pkg = readJson(path.join(root, 'package.json'), null);
+  const deps = pkg ? { ...pkg.dependencies, ...pkg.devDependencies } : {};
+  const req = composer ? { ...composer.require, ...composer['require-dev'] } : {};
+  if (req['inertiajs/inertia-laravel']) return 'monolith-inertia';
+  if (req['laravel/framework']) return 'laravel-api';
+  if (deps.expo || deps['react-native']) return 'react-native';
+  if (deps.react) return 'react-spa';
+  return null;
+}
+
+const STACK_PLUGINS = {
+  'monolith-inertia': ['slas-core', 'slas-laravel', 'slas-react', 'slas-inertia'],
+  'laravel-api': ['slas-core', 'slas-laravel'],
+  'react-spa': ['slas-core', 'slas-react', 'slas-spa'],
+  'react-native': ['slas-core', 'slas-mobile'],
+};
+
+function cmdInit(args) {
+  const root = findProjectRoot(args.project);
+  const configPath = path.join(root, '.claude', 'ai-infra.json');
+  const stack = args.stack || (readJson(configPath, {}) || {}).stack || detectStack(root);
+  if (!STACK_PLUGINS[stack]) return fail(`Stack no reconocido (${stack}). Usa --stack monolith-inertia|laravel-api|react-spa|react-native`);
+  if (!args.prefix && !exists(configPath)) return fail('Falta --prefix (prefijo de tarea del proyecto, p. ej. FB).');
+
+  const config = readJson(configPath, null) || {
+    stack,
+    github: { owner: args.owner || '', repo: path.basename(root), marketplace: args.marketplace || 'Slas-Developments/ai-infra-code' },
+    taskPrefix: args.prefix,
+    git: { branchPattern: '{tipo}/{codigo}', sprintBranchPattern: 'feature/sprint-*', testBranch: 'qa', releaseFrom: 'develop', protected: DEFAULT_PROTECTED, mergePolicy: 'manual', overrides: {} },
+    mirror: { targets: [] },
+  };
+  config.stack = stack;
+  writeJson(configPath, config);
+
+  const settingsPath = path.join(root, '.claude', 'settings.json');
+  const settings = readJson(settingsPath, {});
+  const source = { source: 'github', repo: config.github.marketplace };
+  if (args.ref) source.ref = args.ref;
+  settings.extraKnownMarketplaces = { ...(settings.extraKnownMarketplaces || {}), [MARKETPLACE]: { source, autoUpdate: true } };
+  settings.enabledPlugins = { ...(settings.enabledPlugins || {}) };
+  for (const p of STACK_PLUGINS[stack]) settings.enabledPlugins[`${p}@${MARKETPLACE}`] = true;
+  writeJson(settingsPath, settings);
+
+  const infraRoot = findInfraRoot(loadProject(root));
+  if (infraRoot) {
+    const profile = path.join(root, '.claude', 'skills', 'project-profile', 'SKILL.md');
+    if (!exists(profile)) writeText(profile, fs.readFileSync(path.join(infraRoot, 'templates', 'project-profile', 'SKILL.md'), 'utf8'));
+    const business = path.join(root, '.claude', 'rules', 'business', 'README.md');
+    if (!exists(business)) writeText(business, fs.readFileSync(path.join(infraRoot, 'templates', 'rules', 'business', 'README.md'), 'utf8'));
+  }
+  cmdSync({ ...args, quiet: true });
+  cmdMirror({ ...args, quiet: true });
+  if (!sh('git config --get core.hooksPath', root)) sh('git config core.hooksPath .githooks', root);
+  console.log(`ai-infra inicializado: stack ${stack}, plugins ${STACK_PLUGINS[stack].join(', ')}.`);
+}
+
+// ---------- guardias (Claude Code y otras IAs con hooks compatibles) ----------
+
+function deny(reason) {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }));
+  process.exit(0);
+}
+
+function ask(reason) {
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: reason } }));
+  process.exit(0);
+}
+
+function cmdGuard() {
+  const input = safeParse(readStdin());
+  if (!input) process.exit(0);
+  const toolInput = input.tool_input || input.toolInput || {};
+  const command = toolInput.command || toolInput.cmd || '';
+  const filePath = toolInput.file_path || toolInput.path || toolInput.notebook_path || '';
+  const project = loadProject(findProjectRoot(input.cwd));
+  if (command) guardCommand(String(command), project);
+  if (filePath && /write|edit/i.test(String(input.tool_name || input.toolName || 'edit'))) guardEdit(String(filePath), project);
+  process.exit(0);
+}
+
+function safeParse(s) { try { return JSON.parse(s); } catch { return null; } }
+
+function guardCommand(command, project) {
+  const prot = protectedBranches(project);
+  const protRe = prot.map((b) => b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const merge = 'Los PR y merges son manuales en SLAS. Prepara el texto con /slas-core:comment.';
+  if (/\bgh\s+pr\s+(create|merge)\b/.test(command)) deny(merge);
+  if (/\bgit\s+push\b[^;&|]*(\s--force\b|\s-f\b|--force-with-lease)/.test(command)) deny('git push --force está prohibido.');
+  if (new RegExp(`\\bgit\\s+push\\b[^;&|]*\\s(\\S+:)?(refs/heads/)?(${protRe})(\\s|$)`).test(command)) deny(`Push directo a ramas protegidas (${prot.join(', ')}) prohibido. ${merge}`);
+  if (/\bgit\s+reset\s+--hard\b/.test(command)) deny('git reset --hard está prohibido: puede perder trabajo. Usa git stash o pide ayuda a una persona.');
+  if (/\bgit\s+(merge|rebase)\b/.test(command)) {
+    const current = sh('git branch --show-current', project.root);
+    if (prot.includes(current)) deny(`Merge o rebase sobre ${current} prohibido. ${merge}`);
+  }
+  if (/artisan\s+(migrate:fresh|migrate:reset|db:wipe|migrate:refresh)\b/.test(command) && !/--env[= ]testing/.test(command)) deny('Comando destructivo de base de datos fuera del entorno de testing.');
+  if (/artisan\s+migrate(\s|$)(?!.*--env[= ]testing)/.test(command) && !/migrate:status/.test(command)) ask('Vas a ejecutar migraciones sobre la base de datos local. ¿Confirmas?');
+}
+
+function guardEdit(filePath, project) {
+  const abs = path.resolve(project.root, filePath);
+  const rel = toPosix(path.relative(project.root, abs));
+  if (rel.startsWith('..')) return;
+  if (/(^|\/)\.env(\.(?!example$)[^/]*)?$/.test(rel)) deny('Los archivos .env no se editan desde un agente.');
+  if (/(^|\/)(vendor|node_modules)\//.test(rel)) deny('vendor/ y node_modules/ no se editan.');
+  if (rel.startsWith('.claude/rules/rules-infra/')) deny('Las rules de trabajo se editan en el repo ai-infra-code y se sincronizan con /slas-core:sync.');
+  const lock = readJson(path.join(project.root, '.ai-infra', 'mirror.lock.json'), { files: {} });
+  if (rel in lock.files && rel !== 'AGENTS.md') deny(`${rel} es parte del espejo multi-IA y se regenera solo. Edita la fuente en .claude/ y ejecuta /slas-core:mirror.`);
+  const boostSkills = (project.boost && project.boost.skills) || [];
+  if (boostSkills.some((s) => rel.startsWith(`.claude/skills/${s}/`))) deny('Esta skill la gestiona Laravel Boost (se sobrescribe con boost:update). Pon los ajustes en una skill propia o en .claude/rules/business/.');
+  if (/^database\/migrations\/.+\.php$/.test(rel) && exists(abs)) {
+    const release = (project.config && project.config.git && project.config.git.releaseFrom) || 'develop';
+    const merged = sh(`git log --oneline -1 origin/${release} -- "${rel}"`, project.root) || sh(`git log --oneline -1 origin/main -- "${rel}"`, project.root);
+    if (merged) ask(`La migración ${rel} ya está mergeada. Editarla rompe otros entornos: crea una migración nueva. ¿Seguro que quieres editarla?`);
+  }
+}
+
+// ---------- hooks de Claude Code ----------
+
+function cmdSessionStart() {
+  const input = safeParse(readStdin()) || {};
+  const project = loadProject(findProjectRoot(input.cwd));
+  if (!project.config) process.exit(0);
+  const notes = [];
+  const infraRoot = findInfraRoot(project);
+  if (infraRoot) {
+    try {
+      const synced = cmdSync({ project: project.root, quiet: true }) || [];
+      if (synced.length) notes.push(`rules-infra sincronizadas (${synced.length} cambio(s)).`);
+      const lock = readJson(path.join(project.root, '.ai-infra', 'mirror.lock.json'), {});
+      if (lock.inputs !== inputsHash(project, infraVersion(infraRoot))) {
+        cmdMirror({ project: project.root, quiet: true });
+        notes.push('Espejo multi-IA regenerado.');
+      }
+    } catch (e) { notes.push(`No se pudo sincronizar: ${e.message}`); }
+  }
+  if (exists(path.join(project.root, '.githooks')) && !sh('git config --get core.hooksPath', project.root)) {
+    sh('git config core.hooksPath .githooks', project.root);
+    notes.push('Git hooks del proyecto activados (core.hooksPath=.githooks).');
+  }
+  const c = project.config;
+  const branch = sh('git branch --show-current', project.root);
+  const agent = { 'monolith-inertia': 'nexo', 'laravel-api': 'atlas', 'react-spa': 'iris', 'react-native': 'nova' }[c.stack];
+  const lines = [
+    `ai-infra-code: stack ${c.stack}; prefijo de tarea ${c.taskPrefix}; rama actual ${branch || 'desconocida'}.`,
+    `Desarrollo: agente ${agent}. Review: /slas-core:review (LUPA). Ramas: /slas-core:branch (HERMES). Commits y PR: /slas-core:commit y /slas-core:comment (THOT).`,
+    'PR y merges siempre manuales. Perfil técnico en la skill project-profile.',
+    ...notes,
+  ];
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: lines.join('\n') } }));
+}
+
+function cmdPostEdit() {
+  const input = safeParse(readStdin()) || {};
+  const filePath = (input.tool_input && (input.tool_input.file_path || input.tool_input.notebook_path)) || '';
+  if (!filePath) return;
+  const project = loadProject(findProjectRoot(input.cwd));
+  const abs = path.resolve(project.root, filePath);
+  const rel = toPosix(path.relative(project.root, abs));
+  if (rel.startsWith('..') || !exists(abs)) return;
+  const run = (bin, argv) => spawnSync(bin, argv, { cwd: project.root, stdio: 'ignore', shell: process.platform === 'win32', timeout: 60000 });
+  if (rel.endsWith('.php') && exists(path.join(project.root, 'vendor', 'bin', 'pint'))) {
+    run('php', ['vendor/bin/pint', rel]);
+  }
+  if (/\.(tsx?|jsx?|css)$/.test(rel) && exists(path.join(project.root, 'node_modules', '.bin', process.platform === 'win32' ? 'prettier.cmd' : 'prettier'))) {
+    run(path.join('node_modules', '.bin', 'prettier'), ['--write', rel]);
+  }
+  if (/^routes\/.+\.php$/.test(rel) && exists(path.join(project.root, 'vendor', 'laravel', 'wayfinder'))) {
+    run('php', ['artisan', 'wayfinder:generate']);
+  }
+  if ((rel === 'CLAUDE.md' || rel.startsWith('.claude/')) && !rel.endsWith('settings.local.json') && project.config) {
+    spawn(process.execPath, [__filename, 'mirror', '--quiet', '--project', project.root], { detached: true, stdio: 'ignore', cwd: project.root }).unref();
+  }
+}
+
+function cmdQualityGate() {
+  const input = safeParse(readStdin()) || {};
+  if (input.stop_hook_active) process.exit(0);
+  const project = loadProject(findProjectRoot(input.cwd));
+  const changed = sh('git diff --name-only HEAD', project.root).split('\n')
+    .concat(sh('git ls-files --others --exclude-standard', project.root).split('\n'))
+    .filter(Boolean);
+  if (!changed.length) process.exit(0);
+  const errors = [];
+  const php = changed.filter((f) => f.endsWith('.php') && exists(path.join(project.root, f)));
+  if (php.length && exists(path.join(project.root, 'vendor', 'bin', 'pint'))) {
+    const r = spawnSync('php', ['vendor/bin/pint', '--test', ...php], { cwd: project.root, encoding: 'utf8', shell: process.platform === 'win32', timeout: 120000 });
+    if (r.status) errors.push(`Pint encontró problemas de formato en: ${php.join(', ')}. Ejecuta vendor/bin/pint sobre esos archivos.`);
+  }
+  const ts = changed.some((f) => /\.(tsx?)$/.test(f));
+  const pkg = readJson(path.join(project.root, 'package.json'), {});
+  const typeScript = pkg.scripts && (pkg.scripts['types:check'] ? 'types:check' : pkg.scripts.typecheck ? 'typecheck' : null);
+  if (ts && typeScript) {
+    const r = spawnSync('npm', ['run', typeScript, '--silent'], { cwd: project.root, encoding: 'utf8', shell: process.platform === 'win32', timeout: 300000 });
+    if (r.status) errors.push(`npm run ${typeScript} falla:\n${(r.stdout || '').split('\n').slice(-15).join('\n')}`);
+  }
+  if (errors.length) {
+    process.stderr.write(`Barrera de calidad ai-infra: corrige antes de terminar.\n${errors.join('\n')}`);
+    process.exit(2);
+  }
+}
+
+// ---------- git hooks ----------
+
+function overrideAllowed() { return process.env.AI_INFRA_ALLOW_PROTECTED === '1'; }
+
+function cmdPrePush() {
+  const project = loadProject(findProjectRoot());
+  const prot = protectedBranches(project);
+  const lines = readStdin().split('\n').filter(Boolean);
+  for (const line of lines) {
+    const [localRef, localSha, remoteRef, remoteSha] = line.split(/\s+/);
+    const branch = (remoteRef || '').replace('refs/heads/', '');
+    if (prot.includes(branch) && !overrideAllowed()) {
+      return fail(`Push a ${branch} bloqueado: las ramas protegidas (${prot.join(', ')}) solo reciben cambios por PR manual.\nSi eres una persona y es una sincronización intencional: AI_INFRA_ALLOW_PROTECTED=1 git push ...`);
+    }
+    const zero = /^0+$/;
+    if (remoteSha && !zero.test(remoteSha) && localSha && !zero.test(localSha)) {
+      const ff = spawnSync('git', ['merge-base', '--is-ancestor', remoteSha, localSha], { cwd: project.root });
+      if (ff.status === 1 && !overrideAllowed()) return fail(`Push forzado a ${branch} bloqueado (${localRef} no contiene el historial remoto).`);
+    }
+  }
+}
+
+function cmdPreCommit() {
+  const project = loadProject(findProjectRoot());
+  const current = sh('git branch --show-current', project.root);
+  if (protectedBranches(project).includes(current) && !overrideAllowed()) {
+    return fail(`Commit directo en ${current} bloqueado. Crea una rama con /slas-core:branch.`);
+  }
+  if (project.config && exists(path.join(project.root, '.ai-infra', 'mirror.lock.json'))) {
+    const lock = readJson(path.join(project.root, '.ai-infra', 'mirror.lock.json'), { files: {} });
+    checkMirror(project, lock);
+  }
+}
+
+// ---------- CLI ----------
+
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+
+function parseArgs(argv) {
+  const args = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      const key = a.slice(2);
+      const next = argv[i + 1];
+      if (next !== undefined && !next.startsWith('--')) { args[key] = next; i++; } else args[key] = true;
+    } else args._.push(a);
+  }
+  return args;
+}
+
+const HELP = `ai-infra — infraestructura de IA de SLAS
+
+  ai-infra init --prefix FB [--stack ...] [--ref develop]   Prepara el proyecto
+  ai-infra sync [--check]                                   Sincroniza .claude/rules/rules-infra
+  ai-infra mirror [--check]                                 Genera o verifica el espejo multi-IA
+  ai-infra guard | session-start | post-edit | quality-gate Hooks (leen JSON por stdin)
+  ai-infra pre-push | pre-commit                            Git hooks`;
+
+function main() {
+  const [command, ...rest] = process.argv.slice(2);
+  const args = parseArgs(rest);
+  const commands = {
+    init: () => cmdInit(args),
+    sync: () => cmdSync(args),
+    mirror: () => cmdMirror(args),
+    guard: cmdGuard,
+    'session-start': cmdSessionStart,
+    'post-edit': cmdPostEdit,
+    'quality-gate': cmdQualityGate,
+    'pre-push': cmdPrePush,
+    'pre-commit': cmdPreCommit,
+  };
+  if (!commands[command]) { console.log(HELP); process.exit(command ? 1 : 0); }
+  commands[command]();
+}
+
+main();
