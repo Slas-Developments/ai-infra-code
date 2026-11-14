@@ -10,6 +10,7 @@ Detalle completo en la skill `slas-core:git-flow`. Configuración del proyecto e
 - Tipos: `feature`, `fix` (alias `bug`), `hotfix`, `task`, `refactor`, `perf`, `chore`, `docs`, `test`,
   `style`, `ci`, `build`, `release`, `spike`, `revert`.
 - `hotfix` nace de `main`; `feature`, `task` y `refactor` de `develop` o del sprint activo; el resto de `develop`.
+- **Mantenimiento del entorno de IA** (`chore/…` que solo toca `.claude/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, el espejo, `boost.json`, `config/boost.php` y `.ai-infra/`): nace de `main` y vuelve a `main`, sin pasar por `qa`. Nunca mezcla código de la aplicación; si lo necesita, es otra rama con su flujo normal.
 - Crea ramas con `/slas-core:branch` (HERMES): guarda la base en `git config branch.<rama>.slas-base`.
 
 ## Recorrido
@@ -17,7 +18,7 @@ Detalle completo en la skill `slas-core:git-flow`. Configuración del proyecto e
 - Toda rama pasa primero por `qa`. Solo `docs`, `test` y `style` pueden ir directo a `develop` si la persona lo decide.
 - Tras QA: `feature` y el resto → `develop`; `fix` → `main` o `develop`; `hotfix` y `release` → `main`.
 - `spike` no se mergea.
-- Tras un `fix`/`hotfix` en `main`: merge manual `main` → `develop`, `main` → `qa` y ramas de sprint abiertas.
+- Tras un `fix`/`hotfix` o un mantenimiento de IA en `main`: merge manual `main` → `develop`, `main` → `qa` y ramas de sprint abiertas.
 
 ## PR y merges
 

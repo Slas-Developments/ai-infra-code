@@ -10,7 +10,7 @@ Complementa a **`slas-react:lupa-react`** (bloqueantes F1–F8 y React genérico
 
 Severidades: 🔴 **bloqueante** (no se mergea) · 🟡 **sugerencia**.
 
-**Fuente de autoridad:** `slas-inertia:inertia-contract`, `slas-inertia:frontend-architecture`, las skills de Boost `inertia-react-development`, `wayfinder-development` y `fortify-development`, el `project-profile` y las rules. Un 🔴 debe poder citar una de ellas.
+**Fuente de autoridad:** `slas-inertia:inertia-contract`, `slas-inertia:frontend-architecture`, las skills de Boost `inertia-react-development`, `wayfinder-development` y `fortify-development` o `developing-with-fortify` (según la versión de Boost), el `project-profile` y las rules. Un 🔴 debe poder citar una de ellas.
 
 ## Antes de empezar
 

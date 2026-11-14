@@ -6,7 +6,7 @@ argument-hint: "módulo o capa a crear o revisar"
 
 # Arquitectura Service-Repository
 
-Esta skill define **dónde va cada cosa** en el backend. Cómo se escribe el PHP lo cubre `laravel-best-practices` y cómo se prueba, `pest-testing` (ambas de Laravel Boost, según la versión instalada). Las tres se aplican juntas.
+Esta skill define **dónde va cada cosa** en el backend. Cómo se escribe el PHP lo cubre `laravel-best-practices` y cómo se prueba, `pest-testing` o `testing-best-practices` (según la versión de Boost) (ambas de Laravel Boost, según la versión instalada). Las tres se aplican juntas.
 
 ## Antes de empezar
 
@@ -325,7 +325,7 @@ Reglas fijas:
 9. **Controller**.
 10. **Rutas** con middleware y nombre.
 11. **Permisos** (seeder) y **traducciones** en todos los locales activos.
-12. **Tests** del módulo: happy path, validación, autenticación y autorización, reglas de negocio. Ver `pest-testing` y la estructura del perfil.
+12. **Tests** del módulo: happy path, validación, autenticación y autorización, reglas de negocio. Ver `pest-testing` o `testing-best-practices` (según la versión de Boost) y la estructura del perfil.
 
 Presenta siempre cada archivo completo; nunca lo trunques con `// ...`.
 

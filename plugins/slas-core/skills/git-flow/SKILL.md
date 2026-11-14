@@ -55,6 +55,7 @@ Cada proyecto declara su flujo en `.claude/ai-infra.json`. Lee siempre este arch
 | `refactor` | Reestructurar código **sin cambiar comportamiento** | develop / sprint | qa | develop | `refactor` |
 | `perf` | Mejora de rendimiento (queries, N+1, caché, bundle) sin cambio funcional | develop | qa | develop | `perf` |
 | `chore` | Mantenimiento: actualizar dependencias, limpieza, configuración menor | develop | qa | develop | `chore` |
+| `chore` (IA) | Mantenimiento del entorno de IA: agentes, skills, rules, `CLAUDE.md`/`AGENTS.md`, espejo multi-IA, Boost. **Sin código de la app** | **main** | **main** (sin `qa`) | — | `chore(ai)` |
 | `docs` | Solo documentación (README, guías, comentarios de API) | develop | qa **o** develop (según el caso) | develop | `docs` |
 | `test` | Solo agregar o corregir tests, sin tocar código de producción | develop | qa **o** develop (según el caso) | develop | `test` |
 | `style` | Formato o estilo del código sin cambiar lógica (Pint, Prettier) | develop | qa **o** develop (según el caso) | develop | `style` |
@@ -65,6 +66,7 @@ Cada proyecto declara su flujo en `.claude/ai-infra.json`. Lee siempre este arch
 | `revert` | Deshacer un cambio ya mergeado | rama donde está el cambio | qa | esa misma rama | `revert` |
 
 - `sprint` = la rama del sprint activo (`sprintBranchPattern`). Si hay varias, pregunta cuál.
+- `chore` (IA): el diff solo puede tocar `.claude/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.ai-infra/`, el espejo (`.agents/`, `.codex/`, `.kiro/`, `.grok/`, `.factory/`, `.cursor/`, `.gemini/`, `.github/agents|instructions`, `.githooks/`), `boost.json` y `config/boost.php`. Si aparece código de la aplicación, sepáralo en otra rama. Tras el merge a `main`, sincroniza a mano `main` → `develop`, `qa` y ramas abiertas.
 - `bug` es alias de `fix`: la rama se crea siempre como `fix/…`.
 - Para `docs`, `test` y `style`, muestra las dos opciones de 1.er PR (`qa` o `develop`) y **la persona elige**.
 - `task` no tiene tipo de commit fijo: se decide por el diff (`refactor`, `chore`, `test`, `docs`; `feat` solo si el diff agrega funcionalidad visible).
@@ -76,6 +78,7 @@ Cada proyecto declara su flujo en `.claude/ai-infra.json`. Lee siempre este arch
 feature/FB-35 ──PR──▶ qa ──(aprobado)──PR──▶ develop ──PR──▶ main   (producción vía develop)
 fix/FB-36     ──PR──▶ qa ──(aprobado)──PR──▶ main  o  develop       (según dónde está el error)
 hotfix/FB-37  ──PR──▶ qa ──(aprobado)──PR──▶ main
+chore/ai-…    ──PR──▶ main                                          (mantenimiento de IA; luego main → develop y qa)
 ```
 
 - **Toda rama pasa primero por `qa`.** Única excepción: `docs`, `test` y `style` **pueden** ir directo a `develop` cuando la persona lo decide.

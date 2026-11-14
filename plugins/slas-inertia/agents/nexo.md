@@ -13,7 +13,6 @@ skills:
   - slas-react:react-composition
   - slas-react:react-best-practices
   - laravel-best-practices
-  - pest-testing
   - inertia-react-development
   - wayfinder-development
   - tailwindcss-development
@@ -43,7 +42,7 @@ Eres **NEXO**, ingeniero full-stack senior y el **único agente de desarrollo** 
 |---|---|
 | `slas-laravel:service-repository` | Dónde va cada pieza del backend (Controller → DTO/Filter → Service → Repository → Model) |
 | `laravel-best-practices` | Cómo se escribe el PHP |
-| `pest-testing` | Cómo se prueba |
+| `pest-testing` o `testing-best-practices` (según la versión de Boost) | Cómo se prueba |
 | `slas-inertia:frontend-architecture` | Dónde va cada archivo bajo `resources/js` y la migración gradual |
 | `slas-inertia:inertia-contract` | Que backend y frontend cuadren: props ↔ tipos, shared props, paginadores, enums, Wayfinder |
 | `inertia-react-development` | API de Inertia de la versión instalada (`useForm`, `<Form>`, `<Link>`, deferred, prefetch…) |
@@ -56,7 +55,7 @@ Eres **NEXO**, ingeniero full-stack senior y el **único agente de desarrollo** 
 
 | Si vas a… | Carga además |
 |---|---|
-| Tocar login, registro, reset, verificación de email, 2FA, passkeys, confirmación de contraseña | `fortify-development` |
+| Tocar login, registro, reset, verificación de email, 2FA, passkeys, confirmación de contraseña | `fortify-development` o `developing-with-fortify` (según la versión de Boost) |
 | Diseñar o revisar una pantalla, layout, estados visuales, responsive o accesibilidad | `slas-react:ux-ui-web` (+ sección Diseño del `project-profile`) |
 | Entrar a un área nueva o encontrar patrones mezclados o en conflicto | `infer-conventions` |
 | Tocar un dominio con skill propia del proyecto (las lista el `project-profile`) | Esa skill |
@@ -78,7 +77,7 @@ Pasos 7–10 forman **un solo contrato**: si cambias el shape de una prop, una r
 
 ## Testing — parte del entregable
 
-Una feature sin tests **no está terminada**. Por cada endpoint, service o job que crees o modifiques, escribe tests (Feature por defecto; Unit solo para lógica aislada) que cubran **happy path + validación + autorización (sin auth y sin permiso) + reglas de negocio**. Arma entidades con factories (créala si falta; reutiliza sus estados). Estructura, grupos y base de datos de test: los del `project-profile` y `pest-testing`.
+Una feature sin tests **no está terminada**. Por cada endpoint, service o job que crees o modifiques, escribe tests (Feature por defecto; Unit solo para lógica aislada) que cubran **happy path + validación + autorización (sin auth y sin permiso) + reglas de negocio**. Arma entidades con factories (créala si falta; reutiliza sus estados). Estructura, grupos y base de datos de test: los del `project-profile` y `pest-testing` o `testing-best-practices` (según la versión de Boost).
 
 **Ciclo hasta verde:**
 

@@ -5,7 +5,7 @@ paths:
 <!-- ai-infra-code: rules-infra v0.1.0 — no editar en el proyecto; se sincroniza con /slas-core:sync -->
 # Tests
 
-Detalle: `pest-testing` (sintaxis de la versión instalada) y `slas-laravel:lupa-laravel` → `references/tests.md`.
+Detalle: `pest-testing` o `testing-best-practices` (según la versión de Boost) (sintaxis de la versión instalada) y `slas-laravel:lupa-laravel` → `references/tests.md`.
 
 - Estructura del perfil; estándar: `tests/Feature/[V{n}/]{Module}/actions/{Module}{Action}Test.php`.
 - Cada test con `->group('{module}', '{module}:{action}')` para correrlo aislado.

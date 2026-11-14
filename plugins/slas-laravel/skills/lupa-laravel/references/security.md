@@ -5,7 +5,7 @@ Léelo cuando el diff toque rutas, middleware, Policies, Gates, permisos, autent
 ## Autenticación
 
 - 🔴 Ruta nueva que expone o modifica datos de usuario fuera del middleware de auth del stack (`auth` / `auth:sanctum`).
-- 🔴 Login, registro, reset, verificación o 2FA reimplementados a mano cuando el proyecto ya usa un paquete para eso (Fortify, Sanctum, Breeze/starter kit). Carga la skill de Boost del paquete (p. ej. `fortify-development`).
+- 🔴 Login, registro, reset, verificación o 2FA reimplementados a mano cuando el proyecto ya usa un paquete para eso (Fortify, Sanctum, Breeze/starter kit). Carga la skill de Boost del paquete (p. ej. `fortify-development` o `developing-with-fortify` (según la versión de Boost)).
 - 🔴 Se rompen las reglas de contraseña o la validación de registro en las acciones del paquete de auth.
 - 🔴 API: 401 que redirige a un login en vez de responder JSON; token sin expiración cuando el perfil la exige; logout que no revoca el token.
 - 🟡 Redirect o respuesta de auth hardcodeada en vez de sobrescribir el contract del paquete (`LoginResponse`, etc.).

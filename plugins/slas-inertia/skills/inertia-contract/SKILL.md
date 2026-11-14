@@ -8,7 +8,7 @@ argument-hint: "controller, página o ruta cuyo contrato revisar"
 
 En un monolito Inertia **no hay API documentada entre backend y frontend**: el contrato son las props que manda el Controller y los tipos que declara la página. TypeScript no ve el PHP, así que si un lado cambia y el otro no, falla en runtime. Esta skill define cómo mantener ambos lados sincronizados.
 
-No repite la API de los paquetes: para Inertia usa `inertia-react-development`, para rutas `wayfinder-development`, para autenticación `fortify-development` (skills de Boost, generadas para la versión instalada).
+No repite la API de los paquetes: para Inertia usa `inertia-react-development`, para rutas `wayfinder-development`, para autenticación `fortify-development` o `developing-with-fortify` (según la versión de Boost) (skills de Boost, generadas para la versión instalada).
 
 > **Regla de oro:** un cambio de contrato (prop, shared prop, ruta, enum, campo de formulario) se hace **en los dos lados en el mismo cambio**.
 
@@ -178,7 +178,7 @@ export const PRODUCT_STATUS_LABELS: Record<ProductStatus, string> = {
 - Login, registro, logout, reset y confirmación de contraseña, verificación de email, 2FA y passkeys **pasan por Fortify**. No crees controllers, rutas ni lógica de autenticación propios.
 - La personalización va en `app/Actions/Fortify/*` (crear usuario, resetear contraseña…), `FortifyServiceProvider` (vistas con `Inertia::render`, rate limiting) y `config/fortify.php` (features activas).
 - Las páginas de auth reciben sus props desde las vistas registradas en `FortifyServiceProvider`; las acciones de los formularios usan los helpers de Wayfinder de las rutas de Fortify.
-- Detalle por funcionalidad: `fortify-development`.
+- Detalle por funcionalidad: `fortify-development` o `developing-with-fortify` (según la versión de Boost).
 
 ---
 

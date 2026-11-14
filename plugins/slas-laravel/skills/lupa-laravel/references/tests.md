@@ -1,6 +1,6 @@
 # Tests — checklist detallado
 
-Léelo cuando el diff toque `tests/` o código de riesgo que debería venir con tests (B14). La sintaxis y las APIs de Pest de la versión instalada las cubre `pest-testing` (Boost); aquí está qué se exige.
+Léelo cuando el diff toque `tests/` o código de riesgo que debería venir con tests (B14). La sintaxis y las APIs de Pest de la versión instalada las cubre `pest-testing` o `testing-best-practices` (según la versión de Boost) (Boost); aquí está qué se exige.
 
 ## Exigencia por capa de riesgo
 

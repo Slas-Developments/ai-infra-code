@@ -88,7 +88,7 @@ Identificadores en inglés y sin mezcla de idiomas; comentarios, docblocks y men
 ## Alcance y fuentes de autoridad
 
 - **Solo las líneas que el diff añade o modifica.** La deuda preexistente nunca bloquea: va a `Notas (deuda preexistente)`, sin severidad. El código de la versión legacy de una API y el que trae el starter kit no son hallazgo salvo que el diff los toque.
-- **Fuentes citables para un 🔴:** esta skill, `slas-laravel:service-repository`, `slas-laravel:api-contract`, `laravel-best-practices`, `pest-testing`, las rules de `.claude/rules/` (`rules-infra/` y `business/`) y el `project-profile`. Si no puedes citar la regla, es 🟡.
+- **Fuentes citables para un 🔴:** esta skill, `slas-laravel:service-repository`, `slas-laravel:api-contract`, `laravel-best-practices`, `pest-testing` o `testing-best-practices` (según la versión de Boost), las rules de `.claude/rules/` (`rules-infra/` y `business/`) y el `project-profile`. Si no puedes citar la regla, es 🟡.
 - **Ajuste a la realidad del proyecto.** Lee el `project-profile` (estructura real, desviaciones aprobadas, "estructuras que no existen") y `stack` en `.claude/ai-infra.json`. Un punto que referencia algo que no existe en el repo es `n/a`, no un hallazgo forzado. Una desviación documentada en el perfil no se reporta.
 - Un falso positivo cuesta más credibilidad que un hallazgo menor omitido. Lo que no pudiste verificar se marca **presunto**.
 

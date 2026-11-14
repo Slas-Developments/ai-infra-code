@@ -323,7 +323,7 @@ function buildAgentsBlock(project, version, alwaysRules, pathRules, agentList, s
   }
   if (agentList.length) {
     parts.push('', '## Agentes especializados', '', '| Agente | Cuándo usarlo |', '|---|---|');
-    for (const a of agentList) parts.push(`| \`${a.name}\` | ${a.description.replace(/\|/g, '\\|')} |`);
+    for (const a of agentList) parts.push(`| \`${a.name}\` | ${shortDescription(a.description).replace(/\|/g, '\\|')} |`);
   }
   if (skills.size) {
     parts.push('', '## Skills', '', `Hay ${skills.size} skills en \`.agents/skills/\`${targets.has('kiro') ? ', `.kiro/skills/`' : ''}${targets.has('grok_build') ? ', `.grok/skills/`' : ''}. Lee la skill que corresponda antes de trabajar en su área.`);
@@ -342,7 +342,7 @@ function demoteHeadings(text, minLevel = 3) {
 function mergeAgentsMd(existing, block) {
   if (!existing) return block + '\n';
   if (/<!-- ai-infra:start[\s\S]*?<!-- ai-infra:end -->/.test(existing)) {
-    return existing.replace(/<!-- ai-infra:start[\s\S]*?<!-- ai-infra:end -->/, block);
+    return existing.replace(/<!-- ai-infra:start[\s\S]*?<!-- ai-infra:end -->/, () => block);
   }
   return `${block}\n\n${existing.trimStart()}`;
 }
@@ -450,6 +450,13 @@ const STACK_PLUGINS = {
   'react-native': ['slas-core', 'slas-mobile'],
 };
 
+// Primera frase (máx. ~160 caracteres): AGENTS.md tiene límite de 32 KiB en Codex; el detalle vive en cada agente espejado.
+function shortDescription(text) {
+  const clean = String(text || '').replace(/s+/g, ' ').trim();
+  const sentence = (clean.match(/^.*?[.!?](s|$)/) || [clean])[0].trim();
+  return sentence.length > 160 ? sentence.slice(0, 157).trimEnd() + '…' : sentence;
+}
+
 function cmdInit(args) {
   const root = findProjectRoot(args.project);
   const configPath = path.join(root, '.claude', 'ai-infra.json');
@@ -457,11 +464,14 @@ function cmdInit(args) {
   if (!STACK_PLUGINS[stack]) return fail(`Stack no reconocido (${stack}). Usa --stack monolith-inertia|laravel-api|react-spa|react-native`);
   if (!args.prefix && !exists(configPath)) return fail('Falta --prefix (prefijo de tarea del proyecto, p. ej. FB).');
 
+  // Rama de integración: develop por defecto; --release o detección de "dev" si develop no existe.
+  const hasBranch = (b) => !!sh(`git rev-parse --verify --quiet refs/heads/${b}`, root) || !!sh(`git rev-parse --verify --quiet refs/remotes/origin/${b}`, root);
+  const release = args.release || (!hasBranch('develop') && hasBranch('dev') ? 'dev' : 'develop');
   const config = readJson(configPath, null) || {
     stack,
     github: { owner: args.owner || '', repo: path.basename(root), marketplace: args.marketplace || 'Slas-Developments/ai-infra-code' },
     taskPrefix: args.prefix,
-    git: { branchPattern: '{tipo}/{codigo}', sprintBranchPattern: 'feature/sprint-*', testBranch: 'qa', releaseFrom: 'develop', protected: DEFAULT_PROTECTED, mergePolicy: 'manual', overrides: {} },
+    git: { branchPattern: '{tipo}/{codigo}', sprintBranchPattern: 'feature/sprint-*', testBranch: 'qa', releaseFrom: release, protected: ['main', release, 'qa'], mergePolicy: 'manual', overrides: {} },
     mirror: { targets: [] },
   };
   config.stack = stack;
