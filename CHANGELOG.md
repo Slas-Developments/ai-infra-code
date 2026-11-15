@@ -1,5 +1,9 @@
 # Changelog
 
+## Sin publicar
+
+- **README**: sección «Cómo usar cada agente» con las tres formas de llamarlos (por nombre, `@agent-<plugin>:<agente>` y `claude --agent`), qué pedirle a cada uno, los comandos de LUPA, THOT y HERMES y el flujo típico de una tarea.
+
 ## 0.1.1 — 2026-11-14
 
 - **README**: guía de instalación paso a paso (máquina, proyecto, después del merge y actualización).
