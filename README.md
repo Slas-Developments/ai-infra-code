@@ -4,7 +4,7 @@ Infraestructura de IA para el desarrollo de código de **SLAS**.
 
 Es un **marketplace privado de plugins de Claude Code** con los agentes, skills, rules y hooks que usa el equipo en todos sus proyectos. Incluye un **espejo automático** para otros entornos de IA (Codex, Kiro, Grok, Cursor, Copilot, Factory, Gemini y Amp).
 
-> Versión 0.1.0. Diseño y decisiones en [docs/PROPUESTA.md](docs/PROPUESTA.md); estado y hallazgos en su §13. Convenciones para escribir skills, agentes y rules en [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
+> Versión 0.1.1. Diseño y decisiones en [docs/PROPUESTA.md](docs/PROPUESTA.md); estado y hallazgos en su §13. Convenciones para escribir skills, agentes y rules en [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
 
 ## Agentes
 
@@ -166,6 +166,101 @@ La adopción es **mantenimiento del entorno de IA**: la rama **nace de `main`** 
 ```
 
 Actualiza `.claude/rules/rules-infra/` y el espejo. Es un cambio de IA: rama desde `main` y PR a `main`.
+
+## Cómo usar cada agente
+
+Un agente solo existe en el proyecto si su plugin está activo (lo deja `init` según el stack). Compruébalo con `/agents` o `/plugin`.
+
+### Tres formas de llamarlo
+
+| Forma | Ejemplo | Cuándo |
+|---|---|---|
+| **Pedirlo por su nombre** | `Usa el agente NEXO para crear el CRUD de proveedores` | Lo normal. Claude delega la tarea al agente |
+| **Mencionarlo con @** | `@agent-slas-inertia:nexo crea el CRUD de proveedores` | Garantiza que lo haga ese agente. Escribe `@` y elígelo de la lista |
+| **Toda la sesión como el agente** | `claude --agent slas-inertia:nexo` | Una sesión larga de trabajo solo con ese agente |
+
+Si no lo nombras, Claude puede delegar por su cuenta cuando la tarea encaja con la descripción del agente, pero nombrarlo es lo seguro. LUPA, THOT y HERMES tienen además un comando propio, que es la forma recomendada de usarlos.
+
+### Agentes de desarrollo
+
+Uno por stack. Leen el `project-profile` y las rules del proyecto antes de tocar código, y entregan con tests y verificaciones.
+
+| Agente | Plugin · nombre para `@` | Stack | Pídele |
+|---|---|---|---|
+| **NEXO** | `slas-inertia` · `@agent-slas-inertia:nexo` | Monolito Laravel + Inertia + React | Features, CRUD completos, cambios de backend o frontend, o que crucen las dos capas (props de Inertia, tipos TS, rutas) |
+| **ATLAS** | `slas-laravel` · `@agent-slas-laravel:atlas` | API Laravel | Módulos y endpoints con Service-Repository y API versionada, refactors y tests |
+| **IRIS** | `slas-spa` · `@agent-slas-spa:iris` | React + TS (SPA con Vite) | Módulos, hooks, services, páginas públicas con SEO, consumo de la API |
+| **NOVA** | `slas-mobile` · `@agent-slas-mobile:nova` | Expo + React Native | Features, pantallas, navegación con expo-router, capa api → service → hook → screen |
+
+Ejemplos:
+
+```text
+Usa el agente ATLAS para agregar el endpoint de exportar evaluaciones a Excel, con tests.
+```
+
+```text
+@agent-slas-spa:iris crea la página pública de planes con su SEO.
+```
+
+En un monolito Inertia, NEXO también cubre el backend: no hace falta llamar a ATLAS.
+
+### LUPA · revisión de código
+
+Solo lee: no edita ni hace commits. Revisa contra los packs de review del stack y termina con un veredicto 🔴/🟡/🟢 y su checklist.
+
+```text
+/slas-core:review
+```
+
+```text
+/slas-core:review backend app/Services/Sales
+```
+
+```text
+/slas-core:review #42
+```
+
+Argumentos opcionales: `backend` o `frontend` para acotar la capa, una ruta, `working` para revisar lo que aún no tiene commit, o `#PR`. Sin argumentos revisa la rama actual contra su base. En lenguaje natural: `Usa el agente LUPA para revisar mi rama` o `@agent-slas-core:lupa`.
+
+### THOT · textos de commit y de PR
+
+Solo redacta: entrega el texto en el chat y **tú** haces el commit y abres el PR.
+
+```text
+/slas-core:commit
+```
+
+```text
+/slas-core:comment
+```
+
+- `commit [CODIGO] [nota]`: mensaje en inglés y en español a partir del diff.
+- `comment [objetivo] [destino]`: comment del PR con Objetivo · Solución · Cómo probar · Cómo desplegar. Pásale el objetivo de la HU si lo tienes.
+- En lenguaje natural: `Usa el agente THOT para el commit` o `@agent-slas-core:thot`.
+
+### HERMES · ramas
+
+Crea la rama `{tipo}/{PREFIJO-número}` desde la base correcta del flujo git y la deja sin upstream. Nunca abre PR ni hace merge.
+
+```text
+/slas-core:branch TQ-123 feature
+```
+
+```text
+/slas-core:branch behind
+```
+
+- `branch <CODIGO> [tipo] [base]`: crea la rama. También acepta la descripción de la tarea y deduce el tipo.
+- `branch behind`: reporta qué ramas están detrás de `main`.
+- En lenguaje natural: `Usa el agente HERMES para crear la rama de TQ-123` o `@agent-slas-core:hermes`.
+
+### Flujo típico de una tarea
+
+1. `/slas-core:branch TQ-123 feature`: HERMES crea la rama.
+2. `Usa el agente NEXO para …` (o ATLAS, IRIS, NOVA según el proyecto): desarrollo con tests.
+3. `/slas-core:review`: LUPA revisa. Corrige los 🔴 y 🟡 y vuelve a revisar.
+4. `/slas-core:commit`: THOT redacta el commit. Tú haces el commit y el push de la rama.
+5. `/slas-core:comment`: THOT redacta el comment. Tú abres el PR.
 
 ## Comandos
 
