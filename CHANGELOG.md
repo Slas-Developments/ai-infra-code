@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.1.0 — 2026-11-14
+
+Primera versión.
+
+### Plugins
+
+- **slas-core**: agentes LUPA, THOT y HERMES; skills `review`, `review-report`, `commit`, `comment`, `branch`, `git-flow`, `init`, `sync`, `mirror`; rules `git/flow` y `code/comments`; hooks de Claude Code.
+- **slas-laravel**: agente ATLAS; skills `service-repository` (referencias Inertia y API), `api-contract`, `lupa-laravel`; rules `backend/*`.
+- **slas-react**: skills `react-composition`, `react-best-practices`, `ux-ui-web`, `lupa-react`; rules `react/*`.
+- **slas-inertia**: agente NEXO; skills `frontend-architecture`, `inertia-contract`, `lupa-inertia`; rules `inertia/*`.
+- **slas-spa**: agente IRIS; skills `spa-architecture`, `api-consumer`, `seo-react-spa`, `lupa-spa`; rules `spa/*`.
+- **slas-mobile**: agente NOVA; skills `rn-architecture`, `rn-best-practices`, `rn-composition`, `ux-ui-mobile`, `api-consumer`, `lupa-rn`; rules `mobile/*`.
+
+### CLI `ai-infra` (`plugins/slas-core/bin/ai-infra.cjs`)
+
+- `init`, `sync`, `mirror [--check]`, `guard`, `session-start`, `post-edit`, `quality-gate`, `pre-commit`, `pre-push`.
+- Espejo para Codex, Kiro, Grok, Cursor, Copilot, Factory, Gemini y Amp, idempotente y estable con `core.autocrlf`.
+- Git hooks universales que encadenan los hooks locales de cada máquina.
+
+### Flujo git
+
+- Ramas de mantenimiento del entorno de IA: nacen de `main` y vuelven a `main`, sin código de la aplicación.

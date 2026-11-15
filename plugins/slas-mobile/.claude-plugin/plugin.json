@@ -1,0 +1,8 @@
+{
+  "name": "slas-mobile",
+  "version": "0.1.0",
+  "description": "Apps React Native + Expo: NOVA, arquitectura api-service-hook-screen, buenas prácticas móviles y review",
+  "author": {
+    "name": "SLAS Developments"
+  }
+}

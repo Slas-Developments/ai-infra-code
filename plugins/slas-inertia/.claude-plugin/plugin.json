@@ -1,0 +1,8 @@
+{
+  "name": "slas-inertia",
+  "version": "0.1.0",
+  "description": "Monolitos Laravel + Inertia + React: NEXO, arquitectura frontend Inertia, contrato props-tipos y review",
+  "author": {
+    "name": "SLAS Developments"
+  }
+}

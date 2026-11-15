@@ -1,0 +1,35 @@
+<!-- ai-infra-code: rules-infra v0.1.0 — no editar en el proyecto; se sincroniza con /slas-core:sync -->
+# Flujo git
+
+Detalle completo en la skill `slas-core:git-flow`. Configuración del proyecto en `.claude/ai-infra.json`.
+
+## Ramas
+
+- Nombre: `{tipo}/{PREFIJO-número}` en minúsculas salvo el código (`feature/FB-35`). El prefijo es `taskPrefix`.
+- El código de tarea es obligatorio: si falta, se pide; nunca se inventa.
+- Tipos: `feature`, `fix` (alias `bug`), `hotfix`, `task`, `refactor`, `perf`, `chore`, `docs`, `test`,
+  `style`, `ci`, `build`, `release`, `spike`, `revert`.
+- `hotfix` nace de `main`; `feature`, `task` y `refactor` de `develop` o del sprint activo; el resto de `develop`.
+- **Mantenimiento del entorno de IA** (`chore/…` que solo toca `.claude/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, el espejo, `boost.json`, `config/boost.php` y `.ai-infra/`): nace de `main` y vuelve a `main`, sin pasar por `qa`. Nunca mezcla código de la aplicación; si lo necesita, es otra rama con su flujo normal.
+- Crea ramas con `/slas-core:branch` (HERMES): guarda la base en `git config branch.<rama>.slas-base`.
+
+## Recorrido
+
+- Toda rama pasa primero por `qa`. Solo `docs`, `test` y `style` pueden ir directo a `develop` si la persona lo decide.
+- Tras QA: `feature` y el resto → `develop`; `fix` → `main` o `develop`; `hotfix` y `release` → `main`.
+- `spike` no se mergea.
+- Tras un `fix`/`hotfix` o un mantenimiento de IA en `main`: merge manual `main` → `develop`, `main` → `qa` y ramas de sprint abiertas.
+
+## PR y merges
+
+- Los PR y los merges los hace siempre una persona. Ningún agente ejecuta `gh pr create` ni `gh pr merge`.
+- Prohibido para agentes: `git merge`/`git rebase` sobre `main`, `develop` o `qa`; `git push` a esas ramas;
+  `git push --force` a cualquier rama.
+- Push de la rama propia solo si la persona lo pide.
+
+## Commits y comments
+
+- Commit: `/slas-core:commit` redacta `tipo(CODIGO): asunto` + viñetas, en inglés y español. No ejecuta `git commit`.
+- Comment del PR: `/slas-core:comment` (Objetivo · Solución · Cómo probar · Cómo desplegar).
+- El diff de una rama se calcula contra su `slas-base`, nunca contra `qa`.
+- La carpeta `specs/` no es entregable: no se describe en commits.

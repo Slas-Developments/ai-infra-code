@@ -1,0 +1,8 @@
+{
+  "name": "slas-spa",
+  "version": "0.1.0",
+  "description": "Frontends React + TS (SPA con Vite): IRIS, arquitectura Service-Hook-Component, consumo de API, SEO y review",
+  "author": {
+    "name": "SLAS Developments"
+  }
+}

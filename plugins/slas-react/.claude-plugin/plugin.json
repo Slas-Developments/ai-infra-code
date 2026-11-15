@@ -1,0 +1,8 @@
+{
+  "name": "slas-react",
+  "version": "0.1.0",
+  "description": "React web compartido: composición, buenas prácticas y renderizado, UX/UI web y review base",
+  "author": {
+    "name": "SLAS Developments"
+  }
+}

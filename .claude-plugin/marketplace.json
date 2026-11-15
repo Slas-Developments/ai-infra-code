@@ -1,0 +1,39 @@
+{
+  "name": "slas-ai-infra-code",
+  "owner": {
+    "name": "SLAS Developments"
+  },
+  "description": "Infraestructura de IA para el desarrollo de código de SLAS",
+  "plugins": [
+    {
+      "name": "slas-core",
+      "source": "./plugins/slas-core",
+      "description": "Núcleo transversal: LUPA (review), THOT (commits y comments), HERMES (ramas), flujo git, hooks de seguridad y espejo multi-IA"
+    },
+    {
+      "name": "slas-laravel",
+      "source": "./plugins/slas-laravel",
+      "description": "Backend Laravel compartido: ATLAS (APIs), arquitectura Service-Repository, contrato de API y review backend"
+    },
+    {
+      "name": "slas-react",
+      "source": "./plugins/slas-react",
+      "description": "React web compartido: composición, buenas prácticas y renderizado, UX/UI web y review base"
+    },
+    {
+      "name": "slas-inertia",
+      "source": "./plugins/slas-inertia",
+      "description": "Monolitos Laravel + Inertia + React: NEXO, arquitectura frontend Inertia, contrato props-tipos y review"
+    },
+    {
+      "name": "slas-spa",
+      "source": "./plugins/slas-spa",
+      "description": "Frontends React + TS (SPA con Vite): IRIS, arquitectura Service-Hook-Component, consumo de API, SEO y review"
+    },
+    {
+      "name": "slas-mobile",
+      "source": "./plugins/slas-mobile",
+      "description": "Apps React Native + Expo: NOVA, arquitectura api-service-hook-screen, buenas prácticas móviles y review"
+    }
+  ]
+}
