@@ -4,7 +4,6 @@ description: LUPA (Lector Unificado de Pull requests y Arquitectura). Revisor de
 model: opus
 effort: high
 color: red
-memory: project
 skills:
   - slas-core:review-report
 disallowedTools: Write, Edit, NotebookEdit

@@ -1,6 +1,6 @@
 # ai-infra-code — Propuesta de arquitectura de agentes, skills, rules y hooks
 
-> Estado: propuesta v0.6 · 2026-11-14 · Nada implementado aún. Decisiones cerradas (§10) y dudas técnicas verificadas (§12).
+> Estado: v0.7 · 2026-11-14 · **Implementado como v0.1.0** (marketplace, 6 plugins, CLI `ai-infra`, hooks y espejo). Ningún proyecto migrado todavía. Estado real y hallazgos en §13.
 > Alcance: estandarizar la forma de trabajo con IA de SLAS para todos los proyectos y el equipo. **Base: Claude Code**, con espejo automático para otros entornos de IA (§11).
 
 ### Ubicación
@@ -238,7 +238,9 @@ paths:
 
 ### 4.5 `.ai/rules` de todoqueso
 
-Hoy existen en `.ai/rules` (generadas con `infer-conventions` de Boost). Se migran a `.claude/rules/business/` con `paths:` nativos. Así se cargan solas cuando se toca la ruta, sin depender de que el agente lea `index.md`.
+Hoy existen en `.ai/rules` (generadas con `record-rule` de Boost; ya traen frontmatter `paths:`). Se migran a `.claude/rules/business/` con `git mv` y se borra `index.md`. Así se cargan solas cuando se toca la ruta, sin depender de que el agente lea el índice.
+
+Boost tiene la ruta `.ai/rules` fija en código: para que no siga grabando ahí ni publique su guía, el proyecto agrega `config/boost.php` con `'rules' => ['enabled' => false]` (Laravel fusiona la clave con su configuración por defecto) y ejecuta `php artisan boost:update`.
 
 ---
 
@@ -448,6 +450,16 @@ feat(FB-35): agrega resumen de flujo de caja por moneda
   - `git push --force` a cualquier rama.
 - Mensaje: "Los PR y merges son manuales en SLAS. Usa /slas-core:comment para preparar el texto del PR."
 
+### 5.6 Mantenimiento del entorno de IA: de `main` a `main`
+
+La adopción de ai-infra-code en un proyecto (y cualquier cambio posterior que solo toque la configuración de IA) es **mantenimiento**, no una feature:
+
+- Rama `chore/…` que **nace de `main`** y su PR **vuelve a `main`**, sin pasar por `qa`.
+- El diff solo puede tocar `.claude/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.ai-infra/`, el espejo (`.agents/`, `.codex/`, `.kiro/`, `.grok/`, `.factory/`, `.cursor/`, `.gemini/`, `.github/agents|instructions`, `.githooks/`), `boost.json` y `config/boost.php`. **Nunca código de la aplicación**; si hace falta, va en otra rama con su flujo normal.
+- Instalar Laravel Boost toca `composer.json`/`composer.lock`: se hace con `composer require laravel/boost --dev` **sin `-W`**, para que no se actualice ningún otro paquete, y se revisa el diff del lock.
+- Tras el merge manual a `main`, sincronización manual `main` → `develop`, `qa` y ramas abiertas.
+- Está en la rule `git/flow.md` y en el catálogo de `git-flow` como `chore` (IA), commit `chore(ai)`.
+
 ---
 
 ## 6. Agentes: formato actualizado
@@ -504,7 +516,7 @@ feat(FB-35): agrega resumen de flujo de caja por moneda
 | PostToolUse | `Edit\|Write` (`.php`) | Ejecuta `vendor/bin/pint` sobre el archivo editado |
 | PostToolUse | `Edit\|Write` (`.ts`/`.tsx`) | Ejecuta Prettier y ESLint `--fix` sobre el archivo |
 | PostToolUse | `Edit\|Write` (`routes/**`) | `php artisan wayfinder:generate`, solo si el proyecto usa Wayfinder |
-| SubagentStop | NEXO / ATLAS | Barrera de calidad: si los tests o los tipos de lo tocado fallan, sale con código 2 para que siga trabajando. **Por verificar** si el matcher filtra por agente |
+| SubagentStop | NEXO / ATLAS / IRIS / NOVA | Barrera de calidad: si Pint o los tipos de lo tocado fallan, sale con código 2 para que siga trabajando. Verificado: el matcher filtra por `agent_type` (§12) |
 
 > Los hooks en el frontmatter de un agente se **ignoran** en agentes de plugin. Por eso todo va en `hooks/hooks.json`.
 
@@ -528,13 +540,13 @@ feat(FB-35): agrega resumen de flujo de caja por moneda
 | # | Paso | Resultado |
 |---|---|---|
 | 0 | ✅ **Prueba de verificación** con un plugin mínimo | Hecho: las 3 dudas confirmadas (§12) |
-| 1 | Crear el repo `ai-infra-code` (privado) + marketplace `slas-ai-infra-code` | Esqueleto instalable |
-| 2 | **slas-core**: THOT, HERMES, LUPA (motor), `commit`, `comment`, `branch`, `review`, `git-flow`, `init`, `sync`, hooks | Git y review unificados |
-| 2b | **Generador del espejo** (`ai-infra mirror`) en slas-core + git hooks universales (§11) | Espejo multi-IA por proyecto |
-| 3 | **slas-laravel**: `service-repository` unificado (3 versiones → núcleo + referencias), `lupa-laravel`, rules de backend | Backend compartido |
-| 4 | **slas-react** (`react-composition`, `react-best-practices`, `ux-ui-web`, `lupa-react`) + **slas-inertia**: NEXO (fusión tq + fb), `frontend-architecture`, `inertia-contract`, `lupa-inertia`, rules de frontend | Agente de monolito |
-| 5 | **Piloto todoqueso**: `init`, `ai-infra.json`, `project-profile`, migrar `.ai/rules` a `rules/business`, limpiar settings, borrar agentes viejos, generar el espejo y probarlo con Codex | Comparar rendimiento contra el agente actual |
-| 6 | **focusbusiness**: instalar Boost, `init`, borrar copias | Segundo monolito migrado |
+| 1 | ✅ Crear el repo `ai-infra-code` (privado) + marketplace `slas-ai-infra-code` | Esqueleto instalable |
+| 2 | ✅ **slas-core**: THOT, HERMES, LUPA (motor), `commit`, `comment`, `branch`, `review`, `git-flow`, `init`, `sync`, hooks | Git y review unificados |
+| 2b | ✅ **Generador del espejo** (`ai-infra mirror`) en slas-core + git hooks universales (§11) | Espejo multi-IA por proyecto |
+| 3 | ✅ **slas-laravel**: `service-repository` unificado (3 versiones → núcleo + referencias), `lupa-laravel`, rules de backend | Backend compartido |
+| 4 | ✅ **slas-react** (`react-composition`, `react-best-practices`, `ux-ui-web`, `lupa-react`) + **slas-inertia**: NEXO (fusión tq + fb), `frontend-architecture`, `inertia-contract`, `lupa-inertia`, rules de frontend | Agente de monolito |
+| 5 | ⏳ **Piloto todoqueso** (después del merge de ai-infra-code a `main`; rama de IA desde `main`, §5.6): `init`, `ai-infra.json`, `project-profile`, migrar `.ai/rules` a `rules/business`, limpiar settings, borrar agentes viejos, generar el espejo y probarlo con Codex | Comparar rendimiento contra el agente actual |
+| 6 | ⏳ **focusbusiness**: instalar Boost, `init`, borrar copias (rama de integración `dev`) | Segundo monolito migrado |
 
 ### Fases siguientes
 
@@ -581,7 +593,7 @@ feat(FB-35): agrega resumen de flujo de caja por moneda
 
 ### Pendientes
 
-Ninguna. El paso 0 ya está hecho (§12); lo siguiente es el **paso 1: crear el repo `ai-infra-code`**.
+Ninguna de diseño. Lo siguiente es migrar los proyectos (§9, §13.4).
 
 | # | Tema | Decisión |
 |---|---|---|
@@ -627,11 +639,11 @@ Ninguna. El paso 0 ya está hecho (§12); lo siguiente es el **paso 1: crear el 
 | Origen (Claude Code) | Espejo |
 |---|---|
 | `CLAUDE.md` + rules sin `paths` | `AGENTS.md` raíz (bloque propio, < 32 KiB por Codex) + `GEMINI.md` |
-| Rules con `paths:` (`.claude/rules/rules-infra/**`, `business/**`) | `AGENTS.md` anidado en cada directorio (p. ej. `app/Http/Controllers/AGENTS.md`) · `.kiro/steering/*.md` (`fileMatch`) · `.cursor/rules/*.mdc` (`globs`) · `.github/instructions/*.instructions.md` (`applyTo`). Grok no necesita conversión |
-| Índice de rules por ruta | En el `AGENTS.md` raíz: "al tocar `app/Http/Controllers/**`, lee …". Necesario porque Codex no carga los `AGENTS.md` de subcarpetas que están por debajo del directorio de trabajo |
+| Rules con `paths:` (`.claude/rules/rules-infra/**`, `business/**`) | `.ai-infra/rules/<id>.md` (Codex, Factory, Amp, Gemini) · `.kiro/steering/*.md` (`fileMatch`) · `.cursor/rules/*.mdc` (`globs`) · `.github/instructions/*.instructions.md` (`applyTo`). Grok no necesita conversión. Se descartaron los `AGENTS.md` anidados: ensucian las carpetas del código y Codex no los carga por debajo del directorio de trabajo |
+| Índice de rules por ruta | Tabla en el bloque ai-infra del `AGENTS.md` raíz: "al tocar `app/Http/Controllers/**`, lee `.ai-infra/rules/…`" |
 | Skills (de los plugins y del proyecto) | `.agents/skills/` · `.kiro/skills/` · `.grok/skills/` |
 | Agentes (NEXO, ATLAS, IRIS, NOVA, LUPA, THOT, HERMES) | `.codex/agents/*.toml` · `.kiro/agents/*.md` · `.factory/droids/*.md` · `.github/agents/*.agent.md` · `.gemini/agents/*.md` · `.cursor/agents/` · `.grok/agents/` |
-| Hooks de seguridad | Scripts de guardia comunes en Node (`.ai-infra/guards/*.js`) + adaptadores por IA (Codex, Factory, Kiro, Copilot, Gemini, Cursor, Grok), remapeando los nombres de herramientas de cada una |
+| Hooks de seguridad | La misma guardia del CLI (`node .ai-infra/bin/ai-infra.cjs guard`) en `.codex/hooks.json` y `.factory/hooks.json`. Para Kiro, Copilot, Gemini, Cursor, Grok y Amp no hay adaptador: los cubren los git hooks universales (§11.6) |
 | MCP | **No se toca:** lo gestiona Laravel Boost |
 
 **Importante:** las skills y agentes de los plugins **solo existen dentro de Claude Code**. El espejo los **materializa** como archivos en el proyecto para que las otras IAs puedan leerlos.
@@ -665,10 +677,16 @@ Los hooks de cada IA tienen formatos distintos y Amp no tiene. Por eso las regla
 
 Funcionan igual para **cualquier IA y para las personas**.
 
+- `core.hooksPath` hace que git deje de ejecutar `.git/hooks`. Por eso `.githooks/` trae un wrapper para cada hook de cliente (`pre-commit`, `commit-msg`, `post-commit`, `post-checkout`, `pre-push`, …) que **encadena el hook local de la máquina** si existe (p. ej. graphify).
+- `pre-commit` fija el bit ejecutable de `.githooks/*` en el índice: en Windows entran como `100644` y macOS/Linux los ignorarían.
+- Una persona puede saltar el bloqueo de ramas protegidas en una sincronización intencional con `AI_INFRA_ALLOW_PROTECTED=1`.
+
 ### 11.7 Dónde vive el generador
 
-- Script en Node dentro de `slas-core/bin/ai-infra` (los plugins agregan `bin/` al PATH de Bash en Claude Code).
-- También se publica como comando independiente (`npx`) para usarlo en CI y en máquinas sin Claude Code.
+- Un solo archivo Node sin dependencias: `slas-core/bin/ai-infra.cjs`, con el wrapper `slas-core/bin/ai-infra` (los plugins agregan `bin/` al PATH de Bash en Claude Code).
+- Extensión `.cjs` a propósito: en proyectos con `"type": "module"` un `.js` se cargaría como ESM y fallaría.
+- `init` y `mirror` lo copian a cada proyecto como `.ai-infra/bin/ai-infra.cjs`: los git hooks y los hooks de Codex/Factory funcionan sin Claude Code. Para regenerar el espejo sí hace falta el marketplace (instalado por Claude Code, o `AI_INFRA_ROOT` apuntando a un clon de este repo).
+- No se publica en npm por ahora.
 
 ---
 
@@ -706,3 +724,55 @@ Prueba hecha el 2026-11-14 con Claude Code **2.1.325** (actualizado desde 2.1.30
 - Los marketplaces de terceros traen **`autoUpdate` desactivado** por defecto. Lo activamos en el `settings.json` del proyecto.
 - **Las sesiones de Claude Code en la nube no cargan plugins.** Las rules de trabajo sí llegan, porque están copiadas en el repo del proyecto (§4.2). Las skills y los agentes no; el espejo materializado (§11.3) puede servir más adelante como respaldo.
 - Fuentes de marketplace disponibles: `github`, `git` (cualquier host, también GitLab o Bitbucket), `url`, `file`, `directory` y `settings`.
+
+
+---
+
+## 13. Estado de implementación (v0.1.0)
+
+### 13.1 Qué hay
+
+| Pieza | Estado |
+|---|---|
+| Marketplace `slas-ai-infra-code` con 6 plugins | ✅ `claude plugin validate` en verde (marketplace y cada plugin) |
+| Agentes NEXO, ATLAS, IRIS, NOVA, LUPA, THOT, HERMES | ✅ |
+| CLI `ai-infra`: `init`, `sync`, `mirror [--check]`, `guard`, `session-start`, `post-edit`, `quality-gate`, `pre-commit`, `pre-push` | ✅ |
+| Hooks de Claude Code (SessionStart, PreToolUse, PostToolUse, SubagentStop) | ✅ |
+| Espejo: Codex, Kiro, Grok, Cursor, Copilot, Factory, Gemini, Amp | ✅ (guardias solo en Codex y Factory, §11.3) |
+| Git hooks universales con encadenado de hooks locales | ✅ |
+| Proyectos migrados | ⏳ Ninguno: se migran después del merge a `main` (§9) |
+
+### 13.2 Pruebas hechas
+
+En un repo de prueba con remoto propio, `"type": "module"` y un hook local en `.git/hooks`:
+
+- `init` detecta el stack, activa plugins, sincroniza rules, crea el perfil y genera el espejo. Dos `mirror` seguidos: 0 cambios.
+- Clon nuevo con `core.autocrlf=true`: `mirror --check` en verde.
+- Guardia: deniega `gh pr create`, `git push --force`, editar `.env` y archivos del espejo; permite `git status`.
+- Git hooks: bloquean el commit directo en `develop` y el push a `main`; el hook local de la máquina se sigue ejecutando.
+- Agentes en headless con `--plugin-dir`:
+  - HERMES crea `feature/SM-12` desde `origin/develop` y guarda la base.
+  - LUPA revisa un diff con fallos sembrados y devuelve 15 hallazgos con regla citada y checklist, sin corregir nada.
+  - THOT redacta el comment con las 4 secciones; `/slas-core:commit` redacta el commit bilingüe.
+
+### 13.3 Hallazgos que cambiaron el diseño
+
+| Hallazgo | Cambio |
+|---|---|
+| Un `.js` copiado a un proyecto `"type": "module"` se carga como ESM | CLI renombrado a `ai-infra.cjs` |
+| `String.replace` interpreta secuencias con `$` del texto de `CLAUDE.md` | El bloque de `AGENTS.md` se reemplaza con función |
+| Con `autocrlf` git entrega CRLF y el espejo se daba por editado | Todo texto se lee normalizado a LF |
+| `core.hooksPath` desactiva `.git/hooks` (p. ej. graphify) | Wrappers que encadenan el hook local |
+| `AGENTS.md` > 32 KiB en proyectos con `CLAUDE.md` grande | Tabla de agentes con la primera frase; mover secciones por ruta a `rules/business`; aviso en `mirror` |
+| Boost 2.10 renombró skills (`pest-testing` → `testing-best-practices`, `fortify-development` → `developing-with-fortify`) | Los agentes aceptan los dos nombres; `pest-testing` ya no se precarga |
+| `disallowedTools: Write` impide escribir memoria aunque `memory` la habilite | LUPA, THOT y HERMES sin `memory` (son de solo lectura) |
+| Un agente de plugin guarda memoria en `.claude/agent-memory/<plugin>-<agente>/` | Al migrar, la memoria de los agentes viejos se mueve ahí (p. ej. `fullstack-laravel-react` → `slas-inertia-nexo`) |
+| `git switch -c x origin/<base>` deja la base como upstream | HERMES usa `--no-track` |
+| focusbusiness usa `dev` como rama de integración | `init` la detecta (`--release` para forzarla) |
+
+### 13.4 Para la migración de cada proyecto
+
+- Rama de IA desde `main` (§5.6); comprobar antes del commit que el diff solo tiene archivos de IA.
+- Revisar si `.claude/settings.local.json` está versionado: sacarlo del índice borra la copia local de quien haga merge; se decide con la persona.
+- Si el proyecto ya tenía un espejo hecho a mano (`.agents/agents`, `.codex/agents`), se borra para que `mirror` no lo dé por omitido.
+- Mover a `rules/business` lo que hoy está en agentes, skills o `.ai/rules` (ver `docs/migration-notes/`).

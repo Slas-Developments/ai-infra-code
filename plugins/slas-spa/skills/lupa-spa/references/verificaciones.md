@@ -105,6 +105,8 @@ rg -n "\b<useHookLegacy>\b" src/
 
 Un artefacto sin hits fuera de sí mismo es huérfano → eliminar en el PR.
 
+Los `<…>` no se ejecutan tal cual: se sustituyen por los paquetes, services y hooks legacy que declara el `project-profile` (sección de desviaciones o deuda). Si el perfil no declara legacy, S11 queda como n/a.
+
 ## Configuración raíz (S12)
 
 ```bash

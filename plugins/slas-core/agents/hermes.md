@@ -4,7 +4,6 @@ description: HERMES (Herramienta de Estructura de Ramas, Merges y Estrategia de 
 model: haiku
 effort: low
 color: yellow
-memory: project
 maxTurns: 10
 tools: Bash, Read
 skills:
@@ -53,7 +52,7 @@ Creas ramas de trabajo siguiendo el catálogo de `slas-core:git-flow` (precargad
 6. **Crear:**
 
    ```bash
-   git switch -c "<tipo>/<codigo>" "origin/<base>"
+   git switch --no-track -c "<tipo>/<codigo>" "origin/<base>"   # sin upstream: un push sin argumentos nunca apunta a la base
    git config "branch.<tipo>/<codigo>.slas-base" "<base>"
    ```
 

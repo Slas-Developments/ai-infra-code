@@ -4,7 +4,6 @@ description: THOT (Textos de Historial, Objetivos y Trazabilidad). Redacta mensa
 model: haiku
 effort: low
 color: green
-memory: project
 skills:
   - slas-core:git-flow
 disallowedTools: Write, Edit, NotebookEdit

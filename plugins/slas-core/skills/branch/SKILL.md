@@ -25,7 +25,7 @@ Argumentos: $ARGUMENTS
 2. Valida tipo (catálogo) y código (`^{taskPrefix}-\d+$`). `bug` → `fix`.
 3. Resuelve la base; si es `sprint`, lista `feature/sprint-*` y pregunta cuál.
 4. Comprobaciones: árbol limpio, `git fetch origin --prune`, la base existe en el remoto, la rama no existe local ni remota.
-5. `git switch -c <tipo>/<codigo> origin/<base>` y `git config branch.<tipo>/<codigo>.slas-base <base>`.
+5. `git switch --no-track -c <tipo>/<codigo> origin/<base>` (sin upstream: un `git push` sin argumentos nunca apunta a la base) y `git config branch.<tipo>/<codigo>.slas-base <base>`.
 6. Sin push salvo que se pida en los argumentos ("y súbela", "push").
 7. Informa: rama, base, recorrido esperado (p. ej. `qa → develop`) y recordatorios del tipo.
 
