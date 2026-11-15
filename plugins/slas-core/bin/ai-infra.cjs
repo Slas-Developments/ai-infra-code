@@ -12,6 +12,30 @@ const { execSync, spawnSync, spawn } = require('child_process');
 const MARKETPLACE = 'slas-ai-infra-code';
 const DEFAULT_TARGETS = ['codex', 'kiro', 'grok_build', 'cursor', 'copilot', 'factory', 'gemini', 'amp'];
 const DEFAULT_PROTECTED = ['main', 'develop', 'qa'];
+const GIT_HOOKS = ['pre-commit', 'prepare-commit-msg', 'commit-msg', 'post-commit', 'post-checkout', 'post-merge', 'pre-rebase', 'post-rewrite', 'pre-push'];
+const OWN_GIT_HOOKS = ['pre-commit', 'pre-push'];
+
+function gitHookScript(hook, version) {
+  const lines = [
+    '#!/bin/sh',
+    `# generado por ai-infra-code v${version} — no editar`,
+    `local_hook="$(git rev-parse --git-common-dir)/hooks/${hook}"`,
+  ];
+  if (hook === 'pre-push') {
+    // pre-push recibe las refs por stdin: se guardan para pasarlas a los dos hooks.
+    lines.push(
+      'input=$(cat)',
+      `printf '%s\\n' "$input" | node .ai-infra/bin/ai-infra.cjs pre-push "$@" || exit $?`,
+      `if [ -x "$local_hook" ]; then printf '%s\\n' "$input" | "$local_hook" "$@" || exit $?; fi`,
+    );
+  } else if (OWN_GIT_HOOKS.includes(hook)) {
+    lines.push(`node .ai-infra/bin/ai-infra.cjs ${hook} "$@" || exit $?`, 'if [ -x "$local_hook" ]; then exec "$local_hook" "$@"; fi');
+  } else {
+    lines.push('if [ -x "$local_hook" ]; then exec "$local_hook" "$@"; fi');
+  }
+  lines.push('exit 0', '');
+  return lines.join('\n');
+}
 const DEV_AGENTS_RE = /^slas-(inertia:nexo|laravel:atlas|spa:iris|mobile:nova)$/;
 
 // ---------- utilidades ----------
@@ -19,8 +43,11 @@ const DEV_AGENTS_RE = /^slas-(inertia:nexo|laravel:atlas|spa:iris|mobile:nova)$/
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 const toPosix = (p) => p.split(path.sep).join('/');
 const exists = (p) => { try { fs.accessSync(p); return true; } catch { return false; } };
-const readText = (p) => (exists(p) ? fs.readFileSync(p, 'utf8') : null);
-const readJson = (p, fallback = null) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return fallback; } };
+// Todo texto se lee con saltos LF: con core.autocrlf=true (Windows) git entrega CRLF y el espejo
+// se daría por editado a mano en cada clon.
+const readUtf8 = (p) => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+const readText = (p) => (exists(p) ? readUtf8(p) : null);
+const readJson = (p, fallback = null) => { try { return JSON.parse(readUtf8(p)); } catch { return fallback; } };
 const writeJson = (p, data) => writeText(p, JSON.stringify(data, null, 2) + '\n');
 
 function writeText(p, content) {
@@ -138,7 +165,7 @@ function cmdSync(args) {
   for (const plugin of project.plugins) {
     const src = path.join(infraRoot, 'plugins', plugin, 'rules');
     for (const file of walk(src, (f) => f.endsWith('.md'))) {
-      wanted.set(toPosix(path.relative(src, file)), fs.readFileSync(file, 'utf8'));
+      wanted.set(toPosix(path.relative(src, file)), readUtf8(file));
     }
   }
   const changes = [];
@@ -168,7 +195,7 @@ function collectSources(project, infraRoot) {
   const rulesDir = path.join(project.root, '.claude', 'rules');
   for (const file of walk(rulesDir, (f) => f.endsWith('.md') && !/README\.md$/i.test(f))) {
     const rel = toPosix(path.relative(rulesDir, file));
-    const { data, body } = parseFrontmatter(fs.readFileSync(file, 'utf8'));
+    const { data, body } = parseFrontmatter(readUtf8(file));
     rules.push({
       id: rel.replace(/\.md$/, '').replace(/[\\/]/g, '-'),
       source: `.claude/rules/${rel}`,
@@ -242,7 +269,7 @@ function buildMirror(project, infraRoot, version) {
   for (const [name, skill] of skills) {
     for (const file of walk(skill.dir)) {
       const rel = toPosix(path.relative(skill.dir, file));
-      let content = fs.readFileSync(file, 'utf8');
+      let content = readUtf8(file);
       if (rel === 'SKILL.md') content = withHeaderAfterFrontmatter(content, header(version, skill.source));
       for (const t of skillTargets) put(`${t}/${name}/${rel}`, content);
     }
@@ -250,7 +277,7 @@ function buildMirror(project, infraRoot, version) {
 
   const agentList = [];
   for (const [name, agent] of agents) {
-    const { data, body } = parseFrontmatter(fs.readFileSync(agent.file, 'utf8'));
+    const { data, body } = parseFrontmatter(readUtf8(agent.file));
     const description = String(data.description || name).replace(/\s+/g, ' ').trim();
     const preload = asList(data.skills);
     const readOnly = /Write|Edit/.test(String(data.disallowedTools || ''));
@@ -291,10 +318,10 @@ function buildMirror(project, infraRoot, version) {
   if (targets.has('factory')) put('.factory/hooks.json', JSON.stringify(hookConfig, null, 2) + '\n');
   if (targets.has('gemini')) put('GEMINI.md', `${header(version, 'AGENTS.md')}\n@./AGENTS.md\n`);
 
-  put('.ai-infra/bin/ai-infra.cjs', fs.readFileSync(__filename, 'utf8'));
-  for (const hook of ['pre-push', 'pre-commit']) {
-    put(`.githooks/${hook}`, `#!/bin/sh\n# generado por ai-infra-code v${version} — no editar\nexec node .ai-infra/bin/ai-infra.cjs ${hook} "$@"\n`);
-  }
+  put('.ai-infra/bin/ai-infra.cjs', readUtf8(__filename));
+  // core.hooksPath=.githooks desactiva .git/hooks: cada wrapper encadena el hook local de la máquina
+  // (p. ej. graphify en post-commit/post-checkout) para no romperlo.
+  for (const hook of GIT_HOOKS) put(`.githooks/${hook}`, gitHookScript(hook, version));
 
   const agentsBlock = buildAgentsBlock(project, version, alwaysRules, pathRules, agentList, skills, targets);
   return { files, agentsBlock, targets };
@@ -379,6 +406,7 @@ function cmdMirror(args) {
     const current = readText(abs);
     if (current !== null && !(rel in lock.files) && current !== content) { skipped.push(rel); continue; }
     if (current !== content) { writeText(abs, content); written.push(rel); }
+    if (rel.startsWith('.githooks/')) { try { fs.chmodSync(abs, 0o755); } catch { /* Windows: el bit lo fija pre-commit en el índice */ } }
     newLock.files[rel] = sha(content);
   }
   for (const rel of Object.keys(lock.files)) {
@@ -489,9 +517,9 @@ function cmdInit(args) {
   const infraRoot = findInfraRoot(loadProject(root));
   if (infraRoot) {
     const profile = path.join(root, '.claude', 'skills', 'project-profile', 'SKILL.md');
-    if (!exists(profile)) writeText(profile, fs.readFileSync(path.join(infraRoot, 'templates', 'project-profile', 'SKILL.md'), 'utf8'));
+    if (!exists(profile)) writeText(profile, readUtf8(path.join(infraRoot, 'templates', 'project-profile', 'SKILL.md')));
     const business = path.join(root, '.claude', 'rules', 'business', 'README.md');
-    if (!exists(business)) writeText(business, fs.readFileSync(path.join(infraRoot, 'templates', 'rules', 'business', 'README.md'), 'utf8'));
+    if (!exists(business)) writeText(business, readUtf8(path.join(infraRoot, 'templates', 'rules', 'business', 'README.md')));
   }
   cmdSync({ ...args, quiet: true });
   cmdMirror({ ...args, quiet: true });
@@ -676,6 +704,9 @@ function cmdPreCommit() {
     const lock = readJson(path.join(project.root, '.ai-infra', 'mirror.lock.json'), { files: {} });
     checkMirror(project, lock);
   }
+  // En Windows (core.filemode=false) los hooks entran al índice como 100644 y en macOS/Linux git los ignora.
+  const staged = sh('git ls-files -s -- .githooks', project.root).split('\n').filter((l) => l.startsWith('100644 '));
+  for (const line of staged) sh(`git update-index --chmod=+x -- "${line.split('\t')[1]}"`, project.root);
 }
 
 // ---------- CLI ----------
