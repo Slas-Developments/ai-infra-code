@@ -485,6 +485,16 @@ function shortDescription(text) {
   return sentence.length > 160 ? sentence.slice(0, 157).trimEnd() + '…' : sentence;
 }
 
+// core.hooksPath vale para todo el repo: si se activa antes de que .githooks/ esté en main, cualquier rama
+// sin esa carpeta se queda sin hooks (también los locales, p. ej. graphify). Solo se activa cuando main ya lo tiene.
+function activateGitHooks(root) {
+  if (sh('git config --get core.hooksPath', root)) return false;
+  const prod = sh('git cat-file -e origin/main:.githooks/pre-commit && echo ok', root);
+  if (prod !== 'ok' || !exists(path.join(root, '.githooks', 'pre-commit'))) return false;
+  sh('git config core.hooksPath .githooks', root);
+  return true;
+}
+
 function cmdInit(args) {
   const root = findProjectRoot(args.project);
   const configPath = path.join(root, '.claude', 'ai-infra.json');
@@ -523,8 +533,8 @@ function cmdInit(args) {
   }
   cmdSync({ ...args, quiet: true });
   cmdMirror({ ...args, quiet: true });
-  if (!sh('git config --get core.hooksPath', root)) sh('git config core.hooksPath .githooks', root);
-  console.log(`ai-infra inicializado: stack ${stack}, plugins ${STACK_PLUGINS[stack].join(', ')}.`);
+  const hooksNote = activateGitHooks(root) ? 'git hooks activados' : 'git hooks pendientes: se activan solos cuando .githooks/ llegue a origin/main';
+  console.log(`ai-infra inicializado: stack ${stack}, plugins ${STACK_PLUGINS[stack].join(', ')}; ${hooksNote}.`);
 }
 
 // ---------- guardias (Claude Code y otras IAs con hooks compatibles) ----------
@@ -606,10 +616,7 @@ function cmdSessionStart() {
       }
     } catch (e) { notes.push(`No se pudo sincronizar: ${e.message}`); }
   }
-  if (exists(path.join(project.root, '.githooks')) && !sh('git config --get core.hooksPath', project.root)) {
-    sh('git config core.hooksPath .githooks', project.root);
-    notes.push('Git hooks del proyecto activados (core.hooksPath=.githooks).');
-  }
+  if (activateGitHooks(project.root)) notes.push('Git hooks del proyecto activados (core.hooksPath=.githooks).');
   const c = project.config;
   const branch = sh('git branch --show-current', project.root);
   const agent = { 'monolith-inertia': 'nexo', 'laravel-api': 'atlas', 'react-spa': 'iris', 'react-native': 'nova' }[c.stack];
