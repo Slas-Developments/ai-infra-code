@@ -36,23 +36,136 @@ Es un **marketplace privado de plugins de Claude Code** con los agentes, skills,
 | `react-spa` | core, react, spa |
 | `react-native` | core, mobile |
 
-## Adoptarlo en un proyecto
+## Instalación paso a paso
 
-Requisitos: Claude Code ≥ 2.1.325, Node ≥ 18, acceso de lectura a este repo y credenciales de git (`gh auth login` y `gh auth setup-git`).
+Hay dos instalaciones distintas:
 
-1. Rama de mantenimiento de IA **desde `main`** (vuelve a `main`; solo archivos de IA, nunca código de la app). Ver PROPUESTA §5.6.
-2. En Claude Code, dentro del proyecto: `/slas-core:init <PREFIJO>` (p. ej. `TQ`). Detecta el stack y la rama de integración (`develop` o `dev`).
-   Sin el plugin instalado todavía, desde un clon de este repo:
+- **En tu máquina**, una vez por persona: Claude Code y el marketplace.
+- **En cada proyecto**, una sola vez: lo hace una persona en una rama de mantenimiento de IA y llega a todos con el merge.
+
+### Requisitos
+
+- Claude Code ≥ 2.1.325 (`claude --version`; actualiza con `claude update`).
+- Node ≥ 18 y git.
+- Acceso de lectura a `Slas-Developments/ai-infra-code` y credenciales de git que lo puedan clonar:
+
+  ```bash
+  gh auth login
+  ```
+
+  ```bash
+  gh auth setup-git
+  ```
+
+### A. En tu máquina (una vez)
+
+1. Agrega el marketplace:
 
    ```bash
-   AI_INFRA_ROOT=<ruta-al-clon> node <ruta-al-clon>/plugins/slas-core/bin/ai-infra.cjs init --prefix TQ
+   claude plugin marketplace add Slas-Developments/ai-infra-code
    ```
 
-3. Completa `.claude/skills/project-profile/SKILL.md` y mueve las reglas propias a `.claude/rules/business/`.
-4. Borra los agentes y skills locales que ahora vienen de los plugins.
-5. `ai-infra mirror --check` en verde, commit y PR manual a `main`.
+2. Comprueba que aparece `slas-ai-infra-code`:
 
-Cada persona, al abrir el proyecto en Claude Code y confiar en la carpeta, acepta el marketplace `slas-ai-infra-code` que declara `.claude/settings.json`.
+   ```bash
+   claude plugin marketplace list
+   ```
+
+No hace falta instalar los plugins a mano: cada proyecto declara cuáles usa en su `.claude/settings.json` y Claude Code los ofrece al confiar en la carpeta.
+
+### B. En un proyecto (una vez, en una rama de IA)
+
+La adopción es **mantenimiento del entorno de IA**: la rama **nace de `main`** y el PR **vuelve a `main`**, sin pasar por `qa`. Solo se tocan archivos de IA, **nunca código de la aplicación** (PROPUESTA §5.6).
+
+1. **Rama desde `main`.** Sin upstream, para que un `git push` sin argumentos nunca apunte a `main`:
+
+   ```bash
+   git fetch origin
+   ```
+
+   ```bash
+   git switch --no-track -c chore/ai-infra-code origin/main
+   ```
+
+2. **Laravel Boost (solo proyectos Laravel que no lo tengan).** Sin `-W`, para que no se actualice ningún otro paquete:
+
+   ```bash
+   composer require laravel/boost --dev
+   ```
+
+   ```bash
+   php artisan boost:install
+   ```
+
+   En el instalador elige las IAs del equipo (Claude Code, Codex, Kiro, Grok, Factory, Amp) y las skills que proponga. Revisa que el diff de `composer.lock` solo agregue `laravel/boost` y sus dependencias (`laravel/mcp`, `laravel/roster`, …).
+
+3. **Inicializar.** Dentro del proyecto, en Claude Code:
+
+   ```text
+   /slas-core:init <PREFIJO>
+   ```
+
+   O desde la terminal con un clon de este repo, si el plugin aún no está disponible:
+
+   ```bash
+   AI_INFRA_ROOT=<ruta-al-clon> node <ruta-al-clon>/plugins/slas-core/bin/ai-infra.cjs init --prefix <PREFIJO>
+   ```
+
+   - `<PREFIJO>` es el código de tarea del proyecto: `TQ` (todoqueso), `FB` (focusbusiness), `EV` (evalia).
+   - Detecta el stack (`--stack` para forzarlo) y la rama de integración (`develop`, o `dev` si `develop` no existe; `--release` para forzarla).
+   - Crea `.claude/ai-infra.json`, activa los plugins en `.claude/settings.json`, copia las rules de trabajo a `.claude/rules/rules-infra/`, crea `.claude/skills/project-profile/` y `.claude/rules/business/`, y genera el espejo multi-IA y `.githooks/`.
+
+4. **Borrar las redundancias.** Lo que ahora viene de los plugins:
+
+   | Local en el proyecto | Lo reemplaza |
+   |---|---|
+   | Agente `code-review` | LUPA |
+   | Agente `git-agent`, skills `git-commits` y `git-comments` | THOT y HERMES |
+   | Agente fullstack / `laravel-api` / `react-frontend-agent` / `react-native-agent` | NEXO / ATLAS / IRIS / NOVA |
+   | Skills de arquitectura, composición, buenas prácticas, UX/UI y `code-review-*` | Skills de `slas-laravel`, `slas-react`, `slas-inertia`, `slas-spa`, `slas-mobile` |
+   | Copias a mano de skills de Boost (`laravel-best-practices`, `pest-testing`) | Laravel Boost |
+   | Espejo hecho a mano (`.agents/agents`, `.codex/agents`) | El espejo generado |
+
+   Lo propio del proyecto (skills de dominio, agentes sin reemplazo, skills de Boost) se queda.
+
+5. **Completar el perfil** en `.claude/skills/project-profile/SKILL.md`: stack y versiones, estructura real, módulos de referencia, desviaciones y comandos de verificación.
+
+6. **Regenerar y verificar el espejo:**
+
+   ```bash
+   node .ai-infra/bin/ai-infra.cjs mirror
+   ```
+
+   ```bash
+   node .ai-infra/bin/ai-infra.cjs mirror --check
+   ```
+
+   Si avisa que `AGENTS.md` supera 32 KiB (límite de Codex), pasa secciones de `CLAUDE.md` que solo aplican a ciertas rutas a `.claude/rules/business/<tema>.md` con `paths:`.
+
+7. **Comprobar que el diff solo tiene archivos de IA:**
+
+   ```bash
+   git status --short
+   ```
+
+   Solo deben aparecer `.claude/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.ai-infra/`, `.githooks/`, `.agents/`, `.codex/`, `.kiro/`, `.grok/`, `.factory/`, `.cursor/`, `.gemini/`, `.github/agents|instructions` y, si instalaste Boost, `boost.json`, `composer.json` y `composer.lock`.
+
+8. **Commit, push de la rama y PR manual a `main`.** Redacta el texto con `/slas-core:commit` y `/slas-core:comment`.
+
+### C. Después del merge a `main`
+
+1. Sincroniza a mano `main` → `develop` (o `dev`), `qa` y las ramas abiertas.
+2. Cada persona abre el proyecto en Claude Code, **confía en la carpeta** y acepta el marketplace y los plugins. Compruébalo con `/plugin`.
+3. La primera sesión activa los git hooks (`core.hooksPath=.githooks`); antes del merge no se activan, para no dejar sin hooks las ramas que aún no tienen `.githooks/`.
+4. Los hooks locales de cada máquina (p. ej. graphify) se siguen ejecutando: `.githooks/` los encadena.
+
+### Actualizar un proyecto a una versión nueva de ai-infra-code
+
+```text
+/slas-core:sync
+```
+
+Actualiza `.claude/rules/rules-infra/` y el espejo. Es un cambio de IA: rama desde `main` y PR a `main`.
 
 ## Comandos
 

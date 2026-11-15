@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 — 2026-11-14
+
+- **README**: guía de instalación paso a paso (máquina, proyecto, después del merge y actualización).
+- **slas-core**: `init` y `session-start` solo activan `core.hooksPath` cuando `.githooks/` ya está en `origin/main`. Antes se activaba en la rama de adopción y dejaba sin hooks (también los locales, como graphify) a las ramas que aún no tienen `.githooks/`.
+
 ## 0.1.0 — 2026-11-14
 
 Primera versión.
