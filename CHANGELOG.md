@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- **slas-core**: skill `pr-review` (LUPA en modo PR). Usa el comment de orientación del PR como contexto, contrasta Objetivo, alcance, despliegue y flujo contra el diff, aplica el §0 completo y del resto solo los 🔴, y compara con su reporte anterior para no repetir hallazgos ni reabrir descartes. `review-report` suma la sección `Contexto del PR` y el marcador del modo PR.
+- **templates**: workflow `github/lupa-pr-review.yml` para correr el modo PR en GitHub Actions con `anthropics/claude-code-action`.
 - **README**: sección «Cómo usar cada agente» con las tres formas de llamarlos (por nombre, `@agent-<plugin>:<agente>` y `claude --agent`), qué pedirle a cada uno, los comandos de LUPA, THOT y HERMES y el flujo típico de una tarea.
 
 ## 0.1.1 — 2026-11-14

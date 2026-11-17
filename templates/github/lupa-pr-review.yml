@@ -1,0 +1,57 @@
+# LUPA · review de PR con el contexto del comment de orientación.
+# Copiar a .github/workflows/lupa-pr-review.yml del proyecto.
+# Secrets del repo: ANTHROPIC_API_KEY (Claude Console) y AI_INFRA_TOKEN
+# (fine-grained, solo "Contents: read" sobre Slas-Developments/ai-infra-code).
+name: LUPA PR review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: lupa-pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Acceso de solo lectura al marketplace privado
+        run: |
+          git config --global \
+            url."https://x-access-token:${{ secrets.AI_INFRA_TOKEN }}@github.com/Slas-Developments/ai-infra-code".insteadOf \
+            "https://github.com/Slas-Developments/ai-infra-code"
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          plugin_marketplaces: https://github.com/Slas-Developments/ai-infra-code.git
+          # Ajustar a los plugins del stack (.claude/ai-infra.json). Ejemplo: monolith-inertia.
+          plugins: |
+            slas-core@slas-ai-infra-code
+            slas-laravel@slas-ai-infra-code
+            slas-react@slas-ai-infra-code
+            slas-inertia@slas-ai-infra-code
+          prompt: |
+            Ejecuta /slas-core:pr-review #${{ github.event.pull_request.number }}.
+            Cuando LUPA entregue el reporte, publícalo tal cual, sin cambiar nada, con:
+            gh pr comment ${{ github.event.pull_request.number }} --body-file - <<'LUPA_EOF'
+            <reporte completo>
+            LUPA_EOF
+            No hagas nada más.
+          claude_args: >-
+            --max-turns 60
+            --allowedTools "Skill,Agent,Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git merge-base:*),Bash(git branch:*),Bash(git config --get:*),Bash(rg:*)"

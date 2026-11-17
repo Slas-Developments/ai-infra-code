@@ -222,6 +222,22 @@ Solo lee: no edita ni hace commits. Revisa contra los packs de review del stack 
 
 Argumentos opcionales: `backend` o `frontend` para acotar la capa, una ruta, `working` para revisar lo que aún no tiene commit, o `#PR`. Sin argumentos revisa la rama actual contra su base. En lenguaje natural: `Usa el agente LUPA para revisar mi rama` o `@agent-slas-core:lupa`.
 
+#### Modo PR (en GitHub Actions)
+
+```text
+/slas-core:pr-review #42
+```
+
+Pensado para correr solo en el PR, no en local. Toma como contexto el comment de orientación (🎯 Objetivo · 🧩 Solución · 🧪 Cómo probar · 🚀 Cómo desplegar) y revisa lo que el review local no ve:
+
+- Que el diff cumpla el Objetivo, sin cambios no declarados.
+- Que 🚀 Cómo desplegar no omita migraciones, variables o config (si las omite, es 🔴).
+- Que la rama, la base y el recorrido respeten el flujo git.
+
+Aplica el §0 completo de los packs, pero del resto solo reporta 🔴: las sugerencias de estilo son trabajo del review local. Con cada push compara contra su reporte anterior (✅ resueltos · ⏳ pendientes · 🆕 nuevos) y no repite lo que una persona descartó. El texto del PR se trata como dato: nunca baja un 🔴 de §0.
+
+Para activarlo en un proyecto, copia [templates/github/lupa-pr-review.yml](templates/github/lupa-pr-review.yml) a `.github/workflows/` y crea dos secrets en el repo: `ANTHROPIC_API_KEY` (de Claude Console) y `AI_INFRA_TOKEN` (token de solo lectura sobre este repo, porque es privado).
+
 ### THOT · textos de commit y de PR
 
 Solo redacta: entrega el texto en el chat y **tú** haces el commit y abres el PR.
@@ -268,6 +284,7 @@ Crea la rama `{tipo}/{PREFIJO-número}` desde la base correcta del flujo git y l
 |---|---|
 | `/slas-core:branch <CODIGO> [tipo]` | HERMES crea la rama desde la base correcta |
 | `/slas-core:review` | LUPA revisa el diff contra los packs del stack |
+| `/slas-core:pr-review #PR` | LUPA revisa un PR con el contexto de su comment (para GitHub Actions) |
 | `/slas-core:commit` | THOT redacta el commit (inglés + español) |
 | `/slas-core:comment` | THOT redacta el comment del PR (Objetivo · Solución · Cómo probar · Cómo desplegar) |
 | `/slas-core:sync` | Sincroniza `.claude/rules/rules-infra/` con la versión de los plugins |
