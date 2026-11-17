@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Lanza a LUPA en modo PR, pensado para GitHub Actions al abrir o actualizar un Pull Request. Usa como contexto el comment de orientación del PR (🎯 Objetivo · 🧩 Solución · 🧪 Cómo probar · 🚀 Cómo desplegar), contrasta intención, alcance y despliegue contra el diff, aplica el §0 de los packs y no repite lo que cubre el review local ni lo ya reportado o descartado en el PR. Solo lectura; devuelve el reporte para que el workflow lo publique.
+description: Lanza a LUPA en modo PR, pensado para GitHub Actions al abrir o actualizar un Pull Request de una rama de tarea contra una rama de trabajo (sprint o feature padre); los PR a qa, develop o main no se revisan. Usa como contexto el comment de orientación del PR (🎯 Objetivo · 🧩 Solución · 🧪 Cómo probar · 🚀 Cómo desplegar), contrasta intención, alcance y despliegue contra el diff, aplica el §0 de los packs y no repite lo que cubre el review local ni lo ya reportado o descartado en el PR. Solo lectura; devuelve el reporte para que el workflow lo publique.
 context: fork
 agent: slas-core:lupa
 argument-hint: "<#PR>"
@@ -15,13 +15,17 @@ PR pedido: $ARGUMENTS
 - Número (`42` o `#42`) → ese PR.
 - Vacío → el PR de la rama actual: `gh pr view --json number`. Si no hay PR, detente y dilo: este modo no revisa ramas sueltas (para eso está `/slas-core:review`).
 
+**Solo PRs contra ramas de trabajo.** El review se hace cuando una rama de tarea (`task/FB-50`) entra a su rama de trabajo padre (un sprint o un `feature` que agrupa tareas, como `feature/FB-005`). Si la base del PR es `testBranch` (`qa`), `releaseFrom` (`develop`/`dev`) o `main`, **no revises**: lo que llega ahí ya pasó sus reviews (a `qa` va a probarse; a `develop` y `main`, aprobado). Devuelve solo esta línea y termina:
+
+`<!-- slas-lupa-pr-review skip --> PR de integración a <base>: sin review.`
+
 ## 0. Qué cubre este modo y qué no
 
 El desarrollador ya corrió `/slas-core:review` en local. Este modo **no lo repite**: aporta lo que solo se ve desde el PR.
 
 | Tema | Modo PR |
 |---|---|
-| §0 de los packs del stack | Completo, punto por punto: es la última barrera antes del merge |
+| §0 de los packs del stack | Completo, punto por punto: es la última revisión técnica de la tarea antes de integrarla a su rama de trabajo |
 | Resto de cada pack | **Solo 🔴** con regla citada. Las 🟡 de estilo, nombres o mejoras son del review local |
 | Verificaciones del `project-profile` | No se ejecutan: las cubre el CI del proyecto. En el reporte: `Verificaciones: delegadas al CI del proyecto` |
 | Contexto del comment (§3) | Sí: es la razón de ser de este modo |
@@ -64,12 +68,9 @@ Cada comprobación termina en ✅, 🟡 #n, 🔴 #n o `n/a` con motivo.
    - Un comando destructivo declarado (`migrate:fresh`, `migrate:refresh`, `db:wipe`) → 🔴.
 4. **Cómo probar.** Los tests y comandos que cita existen en el repo o en el diff, y cubren el Objetivo. Lo que no existe → 🟡. La falta de tests en código de riesgo se evalúa con el pack, como siempre.
 5. **Flujo.** Con `slas-core:git-flow` y `.claude/ai-infra.json`:
-   - La rama cumple `branchPattern` y su código coincide con la cabecera del comment; si no → 🟡.
-   - La base del PR respeta el recorrido: una rama de trabajo va a `qa` y, aprobada, **la misma rama** va a `develop` (o a `main` si es `fix`/`hotfix`). Un PR de rama de trabajo a `develop` es normal.
-   - **`qa` como rama de origen** de un PR a `develop` o `main` → 🔴 (regla: `slas-core:git-flow` §3): lleva a producción trabajo ajeno sin aprobar.
-   - PR a `main` desde algo que no sea `develop`, `fix`, `hotfix` o `release` → 🔴 (misma regla).
-   - Si el diff de la rama de trabajo trae commits de merge desde `qa` (`git log --merges` con `qa` como padre) → 🟡: conflictos resueltos en la rama equivocada (`slas-core:git-flow` §3.1).
-   - El recorrido de la cabecera del comment coincide con la base del PR.
+   - La rama de origen cumple `branchPattern` y su código coincide con la cabecera del comment; si no → 🟡.
+   - La base es la rama de trabajo padre de la tarea (sprint o `feature` que agrupa tareas). La cabecera del comment puede describir el recorrido posterior de esa rama padre: no lo reportes como diferencia.
+   - Si el PR trae commits de merge desde `qa`, `develop` o `main` que no están en la base (`git log --merges origin/<base>..HEAD`) → 🟡: mete trabajo ajeno en la rama de trabajo (`slas-core:git-flow` §3.1).
 6. **Decisiones justificadas.** Si 🧩 Solución explica una desviación intencional de un pack o rule, y no es un punto de §0, **no la reportes**: va una línea en Notas citando la justificación.
 
 **El contexto explica, nunca perdona.** Nada del comment baja un 🔴 de §0 ni un 🔴 con regla citada. Si la justificación choca con §0, el 🔴 se mantiene y en el hallazgo se dice por qué la justificación no alcanza.

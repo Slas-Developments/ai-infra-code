@@ -4,7 +4,7 @@
 
 - **slas-core**: skill `pr-review` (LUPA en modo PR). Usa el comment de orientación del PR como contexto, contrasta Objetivo, alcance, despliegue y flujo contra el diff, aplica el §0 completo y del resto solo los 🔴, y compara con su reporte anterior para no repetir hallazgos ni reabrir descartes. `review-report` suma la sección `Contexto del PR` y el marcador del modo PR.
 - **slas-core · flujo git**: `qa` (`testBranch`) deja de ser rama protegida, aunque figure en `git.protected` del proyecto: acepta commit, merge y push desde local para resolver ahí los conflictos de un PR a `qa`, sin ensuciar la rama de trabajo. `main` y `develop` siguen protegidas y `--force` sigue prohibido en todas. `git-flow` aclara que `qa` nunca se mergea a `develop` ni a `main`: avanza la rama de trabajo.
-- **templates**: workflow `github/lupa-pr-review.yml` para correr el modo PR en GitHub Actions con `anthropics/claude-code-action`.
+- **templates**: workflow `github/lupa-pr-review.yml` para correr el modo PR en GitHub Actions con `anthropics/claude-code-action`. Solo se dispara en PR contra ramas de trabajo (`branches-ignore`: `main`, `develop`, `dev`, `qa`); `pr-review` además se detiene si recibe un PR de integración.
 - **README**: sección «Cómo usar cada agente» con las tres formas de llamarlos (por nombre, `@agent-<plugin>:<agente>` y `claude --agent`), qué pedirle a cada uno, los comandos de LUPA, THOT y HERMES y el flujo típico de una tarea.
 
 ## 0.1.1 — 2026-11-14

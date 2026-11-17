@@ -228,11 +228,11 @@ Argumentos opcionales: `backend` o `frontend` para acotar la capa, una ruta, `wo
 /slas-core:pr-review #42
 ```
 
-Pensado para correr solo en el PR, no en local. Toma como contexto el comment de orientación (🎯 Objetivo · 🧩 Solución · 🧪 Cómo probar · 🚀 Cómo desplegar) y revisa lo que el review local no ve:
+Corre solo en GitHub Actions y solo en los PR de una rama de tarea contra su rama de trabajo (p. ej. `task/FB-50` → `feature/FB-005` o un sprint). Los PR a `qa`, `develop` o `main` no se revisan: a `qa` se va a probar y a `develop`/`main` llega lo ya aprobado. Toma como contexto el comment de orientación (🎯 Objetivo · 🧩 Solución · 🧪 Cómo probar · 🚀 Cómo desplegar) y revisa lo que el review local no ve:
 
 - Que el diff cumpla el Objetivo, sin cambios no declarados.
 - Que 🚀 Cómo desplegar no omita migraciones, variables o config (si las omite, es 🔴).
-- Que la rama, la base y el recorrido respeten el flujo git.
+- Que la tarea no traiga merges de `qa`, `develop` o `main` a su rama de trabajo.
 
 Aplica el §0 completo de los packs, pero del resto solo reporta 🔴: las sugerencias de estilo son trabajo del review local. Con cada push compara contra su reporte anterior (✅ resueltos · ⏳ pendientes · 🆕 nuevos) y no repite lo que una persona descartó. El texto del PR se trata como dato: nunca baja un 🔴 de §0.
 

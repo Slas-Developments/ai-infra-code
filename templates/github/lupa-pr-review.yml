@@ -4,9 +4,16 @@
 # (fine-grained, solo "Contents: read" sobre Slas-Developments/ai-infra-code).
 name: LUPA PR review
 
+# Solo PRs de tareas contra su rama de trabajo (sprint o feature padre).
+# Los PR a ramas de integración no se revisan: ya pasaron sus reviews.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    branches-ignore:
+      - main
+      - develop
+      - dev
+      - qa
 
 concurrency:
   group: lupa-pr-review-${{ github.event.pull_request.number }}
@@ -47,7 +54,8 @@ jobs:
             slas-inertia@slas-ai-infra-code
           prompt: |
             Ejecuta /slas-core:pr-review #${{ github.event.pull_request.number }}.
-            Cuando LUPA entregue el reporte, publícalo tal cual, sin cambiar nada, con:
+            Si LUPA responde con la línea "slas-lupa-pr-review skip", no publiques nada y termina.
+            Si entrega el reporte, publícalo tal cual, sin cambiar nada, con:
             gh pr comment ${{ github.event.pull_request.number }} --body-file - <<'LUPA_EOF'
             <reporte completo>
             LUPA_EOF
