@@ -262,7 +262,7 @@ Boost tiene la ruta `.ai/rules` fija en código: para que no siga grabando ahí 
     "sprintBranchPattern": "feature/sprint-*",
     "testBranch": "qa",
     "releaseFrom": "develop",
-    "protected": ["main", "develop", "qa"],
+    "protected": ["main", "develop"],
     "mergePolicy": "manual",
     "overrides": {}
   }
@@ -679,6 +679,7 @@ Funcionan igual para **cualquier IA y para las personas**.
 
 - `core.hooksPath` hace que git deje de ejecutar `.git/hooks`. Por eso `.githooks/` trae un wrapper para cada hook de cliente (`pre-commit`, `commit-msg`, `post-commit`, `post-checkout`, `pre-push`, …) que **encadena el hook local de la máquina** si existe (p. ej. graphify).
 - `pre-commit` fija el bit ejecutable de `.githooks/*` en el índice: en Windows entran como `100644` y macOS/Linux los ignorarían.
+- `testBranch` (`qa`) nunca es protegida, aunque figure en `protected`: los conflictos de un PR a `qa` se resuelven en `qa` local y se sube `qa`.
 - Una persona puede saltar el bloqueo de ramas protegidas en una sincronización intencional con `AI_INFRA_ALLOW_PROTECTED=1`.
 
 ### 11.7 Dónde vive el generador

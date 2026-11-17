@@ -44,6 +44,7 @@ Argumentos (combinables):
 | ruta o glob | Solo esos archivos (dentro del diff si lo hay; si no, los archivos completos) |
 | `working` / `sin commitear` | `git diff HEAD` + `git status --short` (incluye no rastreados) |
 | número de PR (`123`, `#123`) | `gh pr diff <n>` y `gh pr view <n> --json baseRefName,headRefName,title` |
+| invocado por `slas-core:pr-review` | **Modo PR**: sigue esa skill (comment de orientación, contexto, reviews anteriores). Prevalece sobre §4 y §5 donde difieran |
 
 Si no hay repositorio git, revisa los archivos indicados y dilo en el reporte. Ignora `specs/`, lockfiles generados y archivos de build, salvo que el pack diga lo contrario.
 
