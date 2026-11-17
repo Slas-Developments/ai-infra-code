@@ -20,6 +20,7 @@ Todo review de LUPA termina en **este** reporte, con estas secciones, en este or
 - Si una sección no tiene contenido: `Ninguno.` Sin relleno.
 - Español; los identificadores de código quedan como están.
 - **Quien invoca a LUPA muestra el reporte tal cual**, sin reformatearlo, resumirlo ni cambiar categorías o iconos.
+- **Modo PR** (`slas-core:pr-review`): mismo formato con tres diferencias: la primera línea es el marcador `<!-- slas-lupa-pr-review sha=<headRefOid> -->`, se agrega `## Contexto del PR` entre el encabezado y la tabla §0 (ver abajo), y la línea de Verificaciones dice `delegadas al CI del proyecto`. Fuera del modo PR esa sección no existe.
 
 ## Plantilla
 
@@ -104,3 +105,31 @@ Resto:
 - **Verificaciones:** solo los comandos que el `project-profile` declara. Si el perfil no declara uno, no lo inventes: omítelo de la línea.
 - **Entorno no disponible** (BD de test, dependencias sin instalar): `⚠️ no verificable` en Verificaciones y una línea en Notas. Nunca como hallazgo de código.
 - **Línea de cierre:** obligatoria y literal. El reporte nunca termina dando por hecho que se aplicará algo.
+
+## Sección del modo PR
+
+Solo en `slas-core:pr-review`. Va después del encabezado y antes de `## Bloqueantes de producción (§0)`:
+
+````markdown
+## Contexto del PR
+
+**Comment de orientación:** encontrado en <body | comentario de @usuario> · <CODIGO> · `<rama>` → `<base>` — o `no encontrado (🟡 #n)`
+**Objetivo:** <1 línea, parafraseada del 🎯 Objetivo>
+
+| Comprobación | Estado |
+|---|---|
+| Objetivo ↔ implementación | ✅ / 🔴 #n / 🟡 #n / n/a (<motivo>) |
+| Alcance declarado ↔ diff | ✅ / 🟡 #n |
+| Cómo desplegar ↔ diff | ✅ / 🔴 #n / 🟡 #n |
+| Cómo probar | ✅ / 🟡 #n / n/a |
+| Flujo (rama, base, recorrido) | ✅ / 🟡 #n |
+
+**Review anterior:** <sha corto> — o `primera revisión`
+- ✅ Resueltos: #1, #4
+- ⏳ Pendientes: #2 `ruta:línea` <una línea> · #5 …
+- 🆕 Nuevos en este push: #7, #8
+````
+
+- Los hallazgos de esta sección van también en Resumen, 🔴 y 🟡 con su número, como cualquier otro. Los ⏳ Pendientes **no** se vuelven a desarrollar: aparecen en Resumen con `⏳` en la columna Hallazgo y cuentan en el veredicto.
+- Regla citada de los hallazgos de contexto: `slas-core:pr-review §3.x`, y además `slas-core:comment §6` para el despliegue.
+- Desviaciones justificadas en 🧩 Solución y hallazgos descartados por una persona van en Notas, con quién o dónde se justificó.

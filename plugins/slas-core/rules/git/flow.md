@@ -16,15 +16,18 @@ Detalle completo en la skill `slas-core:git-flow`. Configuración del proyecto e
 ## Recorrido
 
 - Toda rama pasa primero por `qa`. Solo `docs`, `test` y `style` pueden ir directo a `develop` si la persona lo decide.
-- Tras QA: `feature` y el resto → `develop`; `fix` → `main` o `develop`; `hotfix` y `release` → `main`.
+- Tras QA avanza la **rama de trabajo**, nunca `qa`: `feature` y el resto → `develop`; `fix` → `main` o `develop`; `hotfix` y `release` → `main`.
+- `qa` nunca se mergea a `develop` ni a `main`.
+- Conflictos en el PR a `qa`: se resuelven en `qa` local (`git merge <rama>` en `qa`) y se hace push de `qa`. Nunca se trae `qa` a la rama de trabajo.
 - `spike` no se mergea.
 - Tras un `fix`/`hotfix` o un mantenimiento de IA en `main`: merge manual `main` → `develop`, `main` → `qa` y ramas de sprint abiertas.
 
 ## PR y merges
 
 - Los PR y los merges los hace siempre una persona. Ningún agente ejecuta `gh pr create` ni `gh pr merge`.
-- Prohibido para agentes: `git merge`/`git rebase` sobre `main`, `develop` o `qa`; `git push` a esas ramas;
-  `git push --force` a cualquier rama.
+- `main` y `develop` (y `releaseFrom`) son protegidas: sin commit ni push directo; los agentes no hacen `git merge`/`git rebase` sobre ellas.
+- `qa` (`testBranch`) no es protegida: acepta merge y push desde local.
+- `git push --force` prohibido en cualquier rama.
 - Push de la rama propia solo si la persona lo pide.
 
 ## Commits y comments
