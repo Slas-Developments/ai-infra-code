@@ -65,7 +65,10 @@ Cada comprobación termina en ✅, 🟡 #n, 🔴 #n o `n/a` con motivo.
 4. **Cómo probar.** Los tests y comandos que cita existen en el repo o en el diff, y cubren el Objetivo. Lo que no existe → 🟡. La falta de tests en código de riesgo se evalúa con el pack, como siempre.
 5. **Flujo.** Con `slas-core:git-flow` y `.claude/ai-infra.json`:
    - La rama cumple `branchPattern` y su código coincide con la cabecera del comment; si no → 🟡.
-   - La base del PR respeta el recorrido (p. ej. `feature` → `qa`). Saltarse `qa` → 🟡 `Este PR saltaría QA`.
+   - La base del PR respeta el recorrido: una rama de trabajo va a `qa` y, aprobada, **la misma rama** va a `develop` (o a `main` si es `fix`/`hotfix`). Un PR de rama de trabajo a `develop` es normal.
+   - **`qa` como rama de origen** de un PR a `develop` o `main` → 🔴 (regla: `slas-core:git-flow` §3): lleva a producción trabajo ajeno sin aprobar.
+   - PR a `main` desde algo que no sea `develop`, `fix`, `hotfix` o `release` → 🔴 (misma regla).
+   - Si el diff de la rama de trabajo trae commits de merge desde `qa` (`git log --merges` con `qa` como padre) → 🟡: conflictos resueltos en la rama equivocada (`slas-core:git-flow` §3.1).
    - El recorrido de la cabecera del comment coincide con la base del PR.
 6. **Decisiones justificadas.** Si 🧩 Solución explica una desviación intencional de un pack o rule, y no es un punto de §0, **no la reportes**: va una línea en Notas citando la justificación.
 

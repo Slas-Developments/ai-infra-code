@@ -11,7 +11,7 @@ const { execSync, spawnSync, spawn } = require('child_process');
 
 const MARKETPLACE = 'slas-ai-infra-code';
 const DEFAULT_TARGETS = ['codex', 'kiro', 'grok_build', 'cursor', 'copilot', 'factory', 'gemini', 'amp'];
-const DEFAULT_PROTECTED = ['main', 'develop', 'qa'];
+const DEFAULT_PROTECTED = ['main', 'develop'];
 const GIT_HOOKS = ['pre-commit', 'prepare-commit-msg', 'commit-msg', 'post-commit', 'post-checkout', 'post-merge', 'pre-rebase', 'post-rewrite', 'pre-push'];
 const OWN_GIT_HOOKS = ['pre-commit', 'pre-push'];
 
@@ -149,9 +149,12 @@ function infraVersion(infraRoot) {
   return (core && core.version) || '0.0.0';
 }
 
+// La rama de pruebas (testBranch, qa) nunca es protegida: recibe merges y push desde local
+// para resolver conflictos ahí, sin ensuciar la rama de trabajo con lo que hay en qa.
 function protectedBranches(project) {
-  const git = project && project.config && project.config.git;
-  return (git && git.protected) || DEFAULT_PROTECTED;
+  const git = (project && project.config && project.config.git) || {};
+  const test = git.testBranch || 'qa';
+  return (git.protected || DEFAULT_PROTECTED).filter((b) => b !== test);
 }
 
 // ---------- sync de rules-infra ----------
@@ -509,7 +512,7 @@ function cmdInit(args) {
     stack,
     github: { owner: args.owner || '', repo: path.basename(root), marketplace: args.marketplace || 'Slas-Developments/ai-infra-code' },
     taskPrefix: args.prefix,
-    git: { branchPattern: '{tipo}/{codigo}', sprintBranchPattern: 'feature/sprint-*', testBranch: 'qa', releaseFrom: release, protected: ['main', release, 'qa'], mergePolicy: 'manual', overrides: {} },
+    git: { branchPattern: '{tipo}/{codigo}', sprintBranchPattern: 'feature/sprint-*', testBranch: 'qa', releaseFrom: release, protected: ['main', release], mergePolicy: 'manual', overrides: {} },
     mirror: { targets: [] },
   };
   config.stack = stack;
