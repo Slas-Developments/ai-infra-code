@@ -1,6 +1,6 @@
 ---
 name: lupa-laravel
-description: Pack de revisión del backend Laravel para LUPA. Abre con los bloqueantes de producción (B1–B16) y sigue con el checklist por capas Controller → FormRequest/QueryFilter/DTO → Service → Repository → Model, redundancia, nombres, traducciones y verificaciones automáticas acotadas al diff. Los checklists detallados de seguridad, migraciones, tests, rendimiento, API e Inertia están en references/ y se cargan solo si el diff toca esa área. Úsala al revisar un PR, rama o cambio que toque app/, routes/, database/, lang/, config/ o tests/.
+description: Pack de revisión del backend Laravel para LUPA. Abre con los bloqueantes de producción (B1–B16) y sigue con el checklist por capas Controller → FormRequest/QueryFilter/DTO → Service → Repository → Model, redundancia, nombres, traducciones y verificaciones automáticas acotadas al diff. Los checklists detallados de seguridad, migraciones, tests, rendimiento, API, Inertia y vistas de servidor (PDF, correo) están en references/ y se cargan solo si el diff toca esa área. Úsala al revisar un PR, rama o cambio que toque app/, routes/, database/, lang/, config/, tests/ o vistas que renderiza el servidor (resources/views para PDF o correo).
 argument-hint: "rama, PR o rutas a revisar"
 ---
 
@@ -105,6 +105,7 @@ Carga solo lo que el diff toca:
 | Stack `laravel-api`: Controllers/Requests/Resources versionados, `routes/api.php` | [api.md](references/api.md) |
 | Stack `monolith-inertia`: Controllers que renderizan Inertia, `HandleInertiaRequests`, rutas web | [inertia.md](references/inertia.md) |
 | Clases, métodos, tablas o columnas nuevas o renombradas | [naming.md](references/naming.md) |
+| Vistas de servidor en cualquier stack: `resources/views/**` (salvo `app.blade.php` de Inertia), `app/Mail/`, `app/Notifications/`, servicios de PDF | [server-views.md](references/server-views.md) |
 
 ---
 
