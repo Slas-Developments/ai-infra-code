@@ -3,7 +3,7 @@ name: pr-review
 description: Lanza a LUPA en modo PR, pensado para GitHub Actions al abrir o actualizar un Pull Request de una rama de tarea contra una rama de trabajo (sprint o feature padre); los PR a qa, develop o main no se revisan. Usa como contexto el comment de orientación del PR (🎯 Objetivo · 🧩 Solución · 🧪 Cómo probar · 🚀 Cómo desplegar), contrasta intención, alcance y despliegue contra el diff, aplica el §0 de los packs y no repite lo que cubre el review local ni lo ya reportado o descartado en el PR. Solo lectura; devuelve el reporte para que el workflow lo publique.
 context: fork
 agent: slas-core:lupa
-argument-hint: "<#PR>"
+argument-hint: "<#PR> [backend|frontend archivos=<lista>] [parte <área> archivos=<lista>] [consolidar partes=<dir>]"
 ---
 
 # Code review de Pull Request (LUPA · modo PR)
@@ -151,7 +151,7 @@ Revisas un área y le dejas a la consolidación todo lo que necesita para no vol
 3. Confirma en el código cada hallazgo antes de incluirlo. Lo que no confirmes va como presunto.
 4. Devuelve **solo** esto, sin numerar los hallazgos (los numera la consolidación):
 
-```markdown
+````markdown
 <!-- slas-lupa-pr-review-part area=<área> sha=<headRefOid> -->
 ## Parte <área>
 Packs: <packs cargados> · Cobertura: <revisados>/<total> archivos · <K> lotes · ignorados: <n>
@@ -175,7 +175,7 @@ Packs: <packs cargados> · Cobertura: <revisados>/<total> archivos · <K> lotes 
 
 ### Notas
 <deuda preexistente, archivos no leídos y su motivo>
-```
+````
 
 El tamaño máximo de una parte es de 30.000 caracteres. Para que quepa, aplica las mismas reglas de agrupación que §6.
 
