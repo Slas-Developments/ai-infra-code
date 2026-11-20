@@ -2,6 +2,14 @@
 # Copiar a .github/workflows/lupa-pr-review.yml del proyecto.
 # Secrets del repo: ANTHROPIC_API_KEY (Claude Console) y AI_INFRA_TOKEN
 # (fine-grained, solo "Contents: read" sobre Slas-Developments/ai-infra-code).
+#
+# Flujo:
+#   plan        clasifica los archivos del PR en backend / frontend.
+#   review      una corrida por área, en paralelo.
+#                 · una sola área → reporte completo, lo publica.
+#                 · dos áreas     → cada una entrega una parte (artifact).
+#   consolidate solo con dos áreas: une las partes, revisa el contexto del PR
+#               y la coherencia entre capas, y publica un único reporte.
 name: LUPA PR review
 
 # Solo PRs de tareas contra su rama de trabajo (sprint o feature padre).
@@ -19,9 +27,205 @@ concurrency:
   group: lupa-pr-review-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+env:
+  PR: ${{ github.event.pull_request.number }}
+  # Plugins del stack (.claude/ai-infra.json). Ejemplo: monolith-inertia.
+  LUPA_PLUGINS: |
+    slas-core@slas-ai-infra-code
+    slas-laravel@slas-ai-infra-code
+    slas-react@slas-ai-infra-code
+    slas-inertia@slas-ai-infra-code
+  LUPA_READ_TOOLS: Skill,Agent,Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git merge-base:*),Bash(git branch:*),Bash(git config --get:*),Bash(rg:*)
+
 jobs:
-  review:
+  plan:
     if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      areas: ${{ steps.split.outputs.areas }}
+      mode: ${{ steps.split.outputs.mode }}
+      files: ${{ steps.split.outputs.files }}
+      lines: ${{ steps.split.outputs.lines }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Clasificar archivos por área
+        id: split
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/lupa"
+          mkdir -p "$out"
+          mb=$(git merge-base HEAD "origin/$BASE_REF")
+          stack=$(jq -r '.stack // empty' .claude/ai-infra.json 2>/dev/null || true)
+          git diff "$mb"...HEAD --numstat --no-renames > "$out/numstat.txt"
+
+          # Frontend: resources/js|css, vistas Blade y todo lo de JS/TS/estilos.
+          # Backend: el resto (PHP, migraciones, config, rutas, CI, .env.example…).
+          # Stacks de un solo lado no se parten.
+          awk -F'\t' -v stack="$stack" -v out="$out" '
+            {
+              path = $3
+              if (stack == "react-spa" || stack == "react-native") area = "frontend"
+              else if (stack == "laravel-api") area = "backend"
+              else if (path ~ /^resources\/(js|ts|css|sass|scss)\// ||
+                       path ~ /\.blade\.php$/ ||
+                       path ~ /\.(tsx?|jsx?|mjs|cjs|vue|css|scss|sass|less)$/ ||
+                       path ~ /(^|\/)(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|tsconfig[^\/]*\.json|(vite|tailwind|postcss|eslint)\.config\.[cm]?[jt]s)$/)
+                area = "frontend"
+              else area = "backend"
+              print path > (out "/files-" area ".txt")
+              n[area]++
+              if ($1 != "-") l[area] += $1 + $2
+            }
+            END { for (a in n) printf "%s\t%d\t%d\n", a, n[a], l[a] }
+          ' "$out/numstat.txt" | sort > "$out/areas.tsv"
+
+          areas=$(cut -f1 "$out/areas.tsv" | jq -Rsc 'split("\n") | map(select(length > 0))')
+          mode=$([ "$(jq length <<< "$areas")" -gt 1 ] && echo split || echo single)
+          files=$(awk -F'\t' '{ s += $2 } END { print s + 0 }' "$out/areas.tsv")
+          lines=$(awk -F'\t' '{ s += $3 } END { print s + 0 }' "$out/areas.tsv")
+          {
+            echo "areas=$areas"
+            echo "mode=$mode"
+            echo "files=$files"
+            echo "lines=$lines"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### LUPA · plan (${stack:-stack sin declarar})"
+            echo "| Área | Archivos | Líneas |"
+            echo "|---|---|---|"
+            awk -F'\t' '{ printf "| %s | %s | %s |\n", $1, $2, $3 }' "$out/areas.tsv"
+            echo
+            echo "Modo: **$mode**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lupa-plan
+          path: ${{ runner.temp }}/lupa
+          retention-days: 1
+
+  review:
+    needs: plan
+    if: ${{ needs.plan.outputs.areas != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AREA: ${{ matrix.area }}
+      MODE: ${{ needs.plan.outputs.mode }}
+    strategy:
+      matrix:
+        area: ${{ fromJSON(needs.plan.outputs.areas) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Acceso de solo lectura al marketplace privado
+        run: |
+          git config --global \
+            url."https://x-access-token:${{ secrets.AI_INFRA_TOKEN }}@github.com/Slas-Developments/ai-infra-code".insteadOf \
+            "https://github.com/Slas-Developments/ai-infra-code"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: lupa-plan
+          path: ${{ runner.temp }}/lupa
+
+      - name: Prompt del área
+        id: prompt
+        env:
+          DIR: ${{ runner.temp }}/lupa
+        run: |
+          list="$DIR/files-$AREA.txt"
+          {
+            echo 'text<<PROMPT_EOF'
+            if [ "$MODE" = split ]; then
+              echo "Ejecuta /slas-core:pr-review #$PR parte $AREA archivos=$list"
+              echo "Responde únicamente con el texto que devuelva LUPA, tal cual, sin añadir nada. No publiques nada en GitHub."
+            else
+              echo "Ejecuta /slas-core:pr-review #$PR $AREA archivos=$list"
+              echo 'Si LUPA responde con la línea "slas-lupa-pr-review skip", no publiques nada y termina.'
+              echo "Si entrega el reporte, publícalo tal cual, sin cambiar nada, con:"
+              echo "gh pr comment $PR --body-file - <<'LUPA_EOF'"
+              echo "<reporte completo>"
+              echo "LUPA_EOF"
+              echo "Si gh pr comment falla por tamaño, no lo recortes tú: termina con error."
+            fi
+            echo "No hagas nada más."
+            echo 'PROMPT_EOF'
+          } >> "$GITHUB_OUTPUT"
+          # La parte no publica: sin permiso para comentar.
+          tools="$LUPA_READ_TOOLS"
+          [ "$MODE" = split ] || tools="$tools,Bash(gh pr comment:*)"
+          echo "args=--max-turns 150 --add-dir $DIR --allowedTools \"$tools\"" >> "$GITHUB_OUTPUT"
+
+      - uses: anthropics/claude-code-action@v1
+        id: lupa
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          plugin_marketplaces: https://github.com/Slas-Developments/ai-infra-code.git
+          plugins: ${{ env.LUPA_PLUGINS }}
+          prompt: ${{ steps.prompt.outputs.text }}
+          claude_args: ${{ steps.prompt.outputs.args }}
+
+      - name: Guardar la parte
+        if: ${{ env.MODE == 'split' }}
+        env:
+          EXEC_FILE: ${{ steps.lupa.outputs.execution_file }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/part"
+          part="$RUNNER_TEMP/part/$AREA.md"
+          jq -rs '(if (.[0] | type) == "array" then .[0] else . end) | map(select(.type == "result")) | last | .result // ""' "$EXEC_FILE" > "$part"
+          grep -q 'slas-lupa-pr-review-part' "$part" || { echo "::error::La parte $AREA no trae el marcador slas-lupa-pr-review-part"; exit 1; }
+          echo "Parte $AREA: $(wc -c < "$part") caracteres" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ env.MODE == 'split' }}
+        with:
+          name: lupa-part-${{ matrix.area }}
+          path: ${{ runner.temp }}/part/${{ matrix.area }}.md
+          retention-days: 1
+
+      # Si LUPA falla, el motivo queda en el resumen del job y el log completo
+      # como artifact privado del repo (show_full_output lo dejaría en el log).
+      - name: Motivo del fallo
+        if: ${{ failure() && steps.lupa.outputs.execution_file != '' }}
+        env:
+          EXEC_FILE: ${{ steps.lupa.outputs.execution_file }}
+        run: |
+          {
+            echo "### LUPA ($AREA) no completó el review"
+            echo '```text'
+            jq -rs '(if (.[0] | type) == "array" then .[0] else . end) | map(select(.type == "result")) | last | "subtype: \(.subtype)\nturns: \(.num_turns)\n\n\(.result // "sin texto de resultado")"' "$EXEC_FILE" | head -c 4000
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() && steps.lupa.outputs.execution_file != '' }}
+        with:
+          name: lupa-execution-${{ matrix.area }}
+          path: ${{ steps.lupa.outputs.execution_file }}
+          retention-days: 7
+
+  consolidate:
+    needs: [plan, review]
+    if: ${{ needs.plan.outputs.mode == 'split' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -41,25 +245,66 @@ jobs:
             url."https://x-access-token:${{ secrets.AI_INFRA_TOKEN }}@github.com/Slas-Developments/ai-infra-code".insteadOf \
             "https://github.com/Slas-Developments/ai-infra-code"
 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lupa-part-*
+          path: ${{ runner.temp }}/lupa/parts
+          merge-multiple: true
+
       - uses: anthropics/claude-code-action@v1
+        id: lupa
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ github.token }}
           plugin_marketplaces: https://github.com/Slas-Developments/ai-infra-code.git
-          # Ajustar a los plugins del stack (.claude/ai-infra.json). Ejemplo: monolith-inertia.
-          plugins: |
-            slas-core@slas-ai-infra-code
-            slas-laravel@slas-ai-infra-code
-            slas-react@slas-ai-infra-code
-            slas-inertia@slas-ai-infra-code
+          plugins: ${{ env.LUPA_PLUGINS }}
           prompt: |
-            Ejecuta /slas-core:pr-review #${{ github.event.pull_request.number }}.
-            Si LUPA responde con la línea "slas-lupa-pr-review skip", no publiques nada y termina.
-            Si entrega el reporte, publícalo tal cual, sin cambiar nada, con:
-            gh pr comment ${{ github.event.pull_request.number }} --body-file - <<'LUPA_EOF'
+            Ejecuta /slas-core:pr-review #${{ env.PR }} consolidar partes=${{ runner.temp }}/lupa/parts
+            Publica el reporte que devuelva LUPA tal cual, sin cambiar nada, con:
+            gh pr comment ${{ env.PR }} --body-file - <<'LUPA_EOF'
             <reporte completo>
             LUPA_EOF
+            Si gh pr comment falla por tamaño, no lo recortes tú: termina con error.
             No hagas nada más.
           claude_args: >-
-            --max-turns 60
-            --allowedTools "Skill,Agent,Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git merge-base:*),Bash(git branch:*),Bash(git config --get:*),Bash(rg:*)"
+            --max-turns 80
+            --add-dir ${{ runner.temp }}/lupa
+            --allowedTools "${{ env.LUPA_READ_TOOLS }},Bash(gh pr comment:*)"
+
+      - name: Motivo del fallo
+        if: ${{ failure() && steps.lupa.outputs.execution_file != '' }}
+        env:
+          EXEC_FILE: ${{ steps.lupa.outputs.execution_file }}
+        run: |
+          {
+            echo "### LUPA (consolidación) no completó el review"
+            echo '```text'
+            jq -rs '(if (.[0] | type) == "array" then .[0] else . end) | map(select(.type == "result")) | last | "subtype: \(.subtype)\nturns: \(.num_turns)\n\n\(.result // "sin texto de resultado")"' "$EXEC_FILE" | head -c 4000
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() && steps.lupa.outputs.execution_file != '' }}
+        with:
+          name: lupa-execution-consolidate
+          path: ${{ steps.lupa.outputs.execution_file }}
+          retention-days: 7
+
+  notify:
+    needs: [plan, review, consolidate]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Avisar en el PR
+        run: |
+          gh pr comment "$PR" --repo "${{ github.repository }}" --body "<!-- slas-lupa-pr-error -->
+          ⚠️ **LUPA no pudo completar el review de este PR** (${{ needs.plan.outputs.files }} archivos · ${{ needs.plan.outputs.lines }} líneas · áreas: ${{ needs.plan.outputs.areas }}).
+
+          El motivo está en el resumen de la [corrida]($RUN_URL). Vuelve a lanzarla con *Re-run failed jobs*; si sigue fallando, corre \`/slas-core:review\` en local y deja el resultado en el PR."
