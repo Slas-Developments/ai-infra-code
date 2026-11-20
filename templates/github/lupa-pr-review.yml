@@ -1,7 +1,9 @@
 # LUPA · review de PR con el contexto del comment de orientación.
 # Copiar a .github/workflows/lupa-pr-review.yml del proyecto.
-# Secrets del repo: ANTHROPIC_API_KEY (Claude Console) y AI_INFRA_TOKEN
-# (fine-grained, solo "Contents: read" sobre Slas-Developments/ai-infra-code).
+# Secrets del repo:
+#   CLAUDE_CODE_OAUTH_TOKEN  sesión de Claude (Pro/Max) generada con `claude setup-token`.
+#                            El consumo sale de los límites del plan, no de créditos de API.
+#   AI_INFRA_TOKEN           fine-grained, solo "Contents: read" sobre Slas-Developments/ai-infra-code.
 #
 # Flujo:
 #   plan        clasifica los archivos del PR en backend / frontend.
@@ -176,7 +178,7 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         id: lupa
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           plugin_marketplaces: https://github.com/Slas-Developments/ai-infra-code.git
           plugins: ${{ env.LUPA_PLUGINS }}
@@ -254,7 +256,7 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         id: lupa
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           plugin_marketplaces: https://github.com/Slas-Developments/ai-infra-code.git
           plugins: ${{ env.LUPA_PLUGINS }}

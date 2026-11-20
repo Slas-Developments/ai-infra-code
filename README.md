@@ -238,7 +238,10 @@ Aplica el §0 completo de los packs, pero del resto solo reporta 🔴: las suger
 
 El workflow divide el PR en **backend** y **frontend**. Si solo trae un lado, revisa ese lado. Si trae los dos, revisa cada uno en paralelo y una corrida final une las partes, comprueba que los contratos entre capas coincidan (props, rutas, tipos) y publica un solo reporte. No hay tope de tamaño: dentro de cada área, pasados 40 archivos o 1.500 líneas, LUPA lee el diff por lotes, y el reporte indica cuántos archivos cubrió. Si la corrida falla, el workflow deja el motivo en el resumen del job, guarda el log como artifact y avisa en el PR.
 
-Para activarlo en un proyecto, copia [templates/github/lupa-pr-review.yml](templates/github/lupa-pr-review.yml) a `.github/workflows/` y crea dos secrets en el repo: `ANTHROPIC_API_KEY` (de Claude Console) y `AI_INFRA_TOKEN` (token de solo lectura sobre este repo, porque es privado).
+Para activarlo en un proyecto, copia [templates/github/lupa-pr-review.yml](templates/github/lupa-pr-review.yml) a `.github/workflows/` y crea dos secrets en el repo:
+
+- `CLAUDE_CODE_OAUTH_TOKEN`: la sesión de Claude (plan Pro o Max). Se genera con `claude setup-token`. El review consume los límites de uso del plan, no créditos de API.
+- `AI_INFRA_TOKEN`: token de solo lectura sobre este repo, porque es privado.
 
 ### THOT · textos de commit y de PR
 

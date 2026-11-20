@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- **templates · lupa-pr-review.yml**: autentica con la sesión de Claude (`claude_code_oauth_token` ← secret `CLAUDE_CODE_OAUTH_TOKEN`, generado con `claude setup-token`) en vez de `ANTHROPIC_API_KEY`. El review consume los límites del plan Pro/Max, no créditos de API (con el saldo de API agotado, las corridas fallaban con «Credit balance is too low»).
+
 - **slas-core · pr-review**: la plantilla de la parte (§7) usa un bloque de cuatro backticks para que el snippet anidado no la corte, y `argument-hint` muestra los modos por área.
 
 - **slas-core · pr-review**: PR grandes sin tope. Pasados 40 archivos o 1.500 líneas, LUPA lee el diff por lotes (~400 líneas, ordenados por despliegue → backend de riesgo → resto), cierra §0 y §3 solo con todos los lotes leídos y declara la cobertura en el reporte. La lista de archivos sale de `git diff --numstat`, no de `gh pr view --json files` (corta en 100) ni de `gh pr diff` (GitHub lo rechaza pasados 300 archivos o 20.000 líneas). El reporte se limita a 60.000 caracteres para no superar el máximo de un comentario de GitHub.
