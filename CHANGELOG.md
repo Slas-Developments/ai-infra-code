@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+- **slas-core · pr-review**: PR grandes sin tope. Pasados 40 archivos o 1.500 líneas, LUPA lee el diff por lotes (~400 líneas, ordenados por despliegue → backend de riesgo → resto), cierra §0 y §3 solo con todos los lotes leídos y declara la cobertura en el reporte. La lista de archivos sale de `git diff --numstat`, no de `gh pr view --json files` (corta en 100) ni de `gh pr diff` (GitHub lo rechaza pasados 300 archivos o 20.000 líneas). El reporte se limita a 60.000 caracteres para no superar el máximo de un comentario de GitHub.
+- **slas-core · pr-review**: revisión por áreas. Nuevos modos `#n <área> archivos=<lista>` (área única), `#n parte <área> archivos=<lista>` (devuelve una parte con §0, hallazgos, despliegue y contratos expuestos/consumidos) y `#n consolidar partes=<dir>` (une las partes sin releer el código, hace comment de orientación, contexto, reportes anteriores y coherencia backend ↔ frontend, y entrega un solo reporte).
+- **templates · lupa-pr-review.yml**: cuatro jobs. `plan` clasifica los archivos en backend y frontend según el `stack` de `.claude/ai-infra.json`. `review` corre una vez por área, en paralelo: con un área publica el reporte completo; con dos, cada una entrega su parte como artifact y `consolidate` publica el reporte conjunto. Las corridas de una parte no tienen permiso para comentar. Si algo falla, deja el motivo en el resumen del job, sube el log de ejecución como artifact privado (7 días) y avisa en el PR con un comentario `slas-lupa-pr-error`.
+
 ## 0.1.2 — 2026-11-17
 
 - **slas-core**: skill `pr-review` (LUPA en modo PR). Usa el comment de orientación del PR como contexto, contrasta Objetivo, alcance, despliegue y flujo contra el diff, aplica el §0 completo y del resto solo los 🔴, y compara con su reporte anterior para no repetir hallazgos ni reabrir descartes. `review-report` suma la sección `Contexto del PR` y el marcador del modo PR.
