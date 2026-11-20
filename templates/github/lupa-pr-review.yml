@@ -5,13 +5,22 @@
 #                            El consumo sale de los límites del plan, no de créditos de API.
 #   AI_INFRA_TOKEN           fine-grained, solo "Contents: read" sobre Slas-Developments/ai-infra-code.
 #
+# Un PR tiene UN solo comentario de LUPA, que se edita en cada push.
+#
 # Flujo:
-#   plan        clasifica los archivos del PR en backend / frontend.
-#   review      una corrida por área, en paralelo.
-#                 · una sola área → reporte completo, lo publica.
-#                 · dos áreas     → cada una entrega una parte (artifact).
-#   consolidate solo con dos áreas: une las partes, revisa el contexto del PR
-#               y la coherencia entre capas, y publica un único reporte.
+#   plan        lee el stack (.claude/ai-infra.json) y el comentario anterior, calcula
+#               las áreas del PR (backend / frontend) y las del delta: lo que cambió
+#               desde el sha del último review publicado. Solo se revisa el delta.
+#   review      una corrida por área del delta, en paralelo.
+#                 · PR de una sola área (API, SPA, RN o monolito que tocó un lado)
+#                   → reporte final directo.
+#                 · PR con las dos áreas (monolito) → cada área revisada entrega una parte.
+#   consolidate solo con las dos áreas: une las partes nuevas con las secciones
+#               arrastradas del reporte anterior, rehace el contexto del PR y la
+#               coherencia entre capas, y entrega un único reporte.
+#   publish     paso de shell, nunca el modelo: edita el comentario de LUPA (o lo crea)
+#               y oculta como "outdated" los comentarios viejos apilados.
+#   notify      si algo falla, un único aviso de error que también se edita.
 name: LUPA PR review
 
 # Solo PRs de tareas contra su rama de trabajo (sprint o feature padre).
@@ -31,6 +40,7 @@ concurrency:
 
 env:
   PR: ${{ github.event.pull_request.number }}
+  REPO: ${{ github.repository }}
   # Plugins del stack (.claude/ai-infra.json). Ejemplo: monolith-inertia.
   LUPA_PLUGINS: |
     slas-core@slas-ai-infra-code
@@ -38,6 +48,18 @@ env:
     slas-react@slas-ai-infra-code
     slas-inertia@slas-ai-infra-code
   LUPA_READ_TOOLS: Skill,Agent,Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git merge-base:*),Bash(git branch:*),Bash(git config --get:*),Bash(rg:*)
+  # Comentarios del PR hechos por bots (LUPA publica con github-actions[bot]).
+  LUPA_COMMENTS_QUERY: |
+    query($owner: String!, $repo: String!, $pr: Int!, $endCursor: String) {
+      repository(owner: $owner, name: $repo) {
+        pullRequest(number: $pr) {
+          comments(first: 100, after: $endCursor) {
+            pageInfo { hasNextPage endCursor }
+            nodes { id databaseId isMinimized author { __typename } body }
+          }
+        }
+      }
+    }
 
 jobs:
   plan:
@@ -46,8 +68,13 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     outputs:
-      areas: ${{ steps.split.outputs.areas }}
+      stack: ${{ steps.split.outputs.stack }}
+      pr_areas: ${{ steps.split.outputs.pr_areas }}
+      review_areas: ${{ steps.split.outputs.review_areas }}
       mode: ${{ steps.split.outputs.mode }}
       files: ${{ steps.split.outputs.files }}
       lines: ${{ steps.split.outputs.lines }}
@@ -57,54 +84,140 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
-      - name: Clasificar archivos por área
+      - name: Comentario anterior de LUPA
+        env:
+          DIR: ${{ runner.temp }}/lupa
+        run: |
+          set -euo pipefail
+          mkdir -p "$DIR"
+          gh api graphql --paginate \
+            -f query="$LUPA_COMMENTS_QUERY" -f owner="${REPO%/*}" -f repo="${REPO#*/}" -F pr="$PR" \
+            --jq '.data.repository.pullRequest.comments.nodes[]
+                  | select(.author.__typename == "Bot" and (.body | startswith("<!-- slas-lupa-pr-review sha=")))
+                  | @json' > "$DIR/previous.jsonl"
+          if [ -s "$DIR/previous.jsonl" ]; then
+            tail -n 1 "$DIR/previous.jsonl" | jq -r '.body' > "$DIR/previous.md"
+            echo "Comentario anterior: $(tail -n 1 "$DIR/previous.jsonl" | jq -r '.databaseId')"
+          fi
+          rm -f "$DIR/previous.jsonl"
+
+      - name: Áreas del PR y del delta
         id: split
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DIR: ${{ runner.temp }}/lupa
         run: |
           set -euo pipefail
-          out="$RUNNER_TEMP/lupa"
-          mkdir -p "$out"
-          mb=$(git merge-base HEAD "origin/$BASE_REF")
           stack=$(jq -r '.stack // empty' .claude/ai-infra.json 2>/dev/null || true)
-          git diff "$mb"...HEAD --numstat --no-renames > "$out/numstat.txt"
+          case "$stack" in
+            laravel-api|monolith-inertia|react-spa|react-native) ;;
+            *) echo "::error::.claude/ai-infra.json no declara un stack válido (${stack:-vacío}). LUPA no adivina el stack: corre /slas-core:init o completa el archivo."; exit 1 ;;
+          esac
 
-          # Frontend: resources/js|css, vistas Blade y todo lo de JS/TS/estilos.
-          # Backend: el resto (PHP, migraciones, config, rutas, CI, .env.example…).
-          # Stacks de un solo lado no se parten.
-          awk -F'\t' -v stack="$stack" -v out="$out" '
+          mb=$(git merge-base HEAD "origin/$BASE_REF")
+          git diff "$mb"...HEAD --numstat --no-renames > "$DIR/numstat.txt"
+
+          # Delta: archivos del PR que cambiaron desde el sha del último review publicado.
+          # Sin review anterior, o tras un force-push (sha ya no es ancestro), es el PR entero.
+          prev=""
+          [ -f "$DIR/previous.md" ] && prev=$(head -n 1 "$DIR/previous.md" | sed -nE 's/.*sha=([0-9a-f]{7,40}).*/\1/p')
+          if [ -n "$prev" ] && git cat-file -e "$prev^{commit}" 2>/dev/null && git merge-base --is-ancestor "$prev" HEAD; then
+            if [ "$(git rev-parse "$prev")" = "$(git rev-parse HEAD)" ]; then
+              : > "$DIR/changed.txt"
+            else
+              git diff --name-only --no-renames "$prev" HEAD > "$DIR/changed.txt"
+            fi
+            delta_from="$prev"
+          else
+            cut -f3 "$DIR/numstat.txt" > "$DIR/changed.txt"
+            delta_from=""
+            [ -n "$prev" ] && echo "El sha $prev del review anterior ya no está en la rama (force-push): se revisa el PR completo."
+          fi
+          echo "$delta_from" > "$DIR/delta-from.txt"
+
+          # Clasificación según el stack.
+          #   laravel-api                → todo backend.
+          #   react-spa / react-native   → todo frontend.
+          #   monolith-inertia           → frontend: resources/js|ts|css…, JS/TS/estilos,
+          #                                package.json y configs de Vite/TS/Tailwind, y la
+          #                                vista raíz de Inertia (resources/views/app.blade.php).
+          #                                El resto, backend.
+          # Vistas de servidor (PDF, correo, notificaciones) son siempre backend con la
+          # etiqueta "vistas": resources/views/**, app/Mail, app/Notifications y lo que
+          # tenga "pdf" en la ruta dentro de app/.
+          # specs/, lockfiles y build cuentan en el PR pero solos no disparan un review.
+          awk -F'\t' -v stack="$stack" -v out="$DIR" '
+            BEGIN { while ((getline line < (out "/changed.txt")) > 0) changed[line] = 1 }
             {
               path = $3
+              ignored = (path ~ /^specs\// || path ~ /^public\/build\// ||
+                         path ~ /(^|\/)(composer\.lock|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/)
+              views = 0
               if (stack == "react-spa" || stack == "react-native") area = "frontend"
               else if (stack == "laravel-api") area = "backend"
-              else if (path ~ /^resources\/(js|ts|css|sass|scss)\// ||
-                       path ~ /\.blade\.php$/ ||
-                       path ~ /\.(tsx?|jsx?|mjs|cjs|vue|css|scss|sass|less)$/ ||
-                       path ~ /(^|\/)(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|tsconfig[^\/]*\.json|(vite|tailwind|postcss|eslint)\.config\.[cm]?[jt]s)$/)
+              else if (path == "resources/views/app.blade.php" ||
+                       path ~ /^resources\/(js|ts|css|sass|scss)\// ||
+                       (path !~ /^resources\/views\// &&
+                        (path ~ /\.(tsx?|jsx?|mjs|cjs|vue|css|scss|sass|less)$/ ||
+                         path ~ /(^|\/)(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|tsconfig[^\/]*\.json|(vite|tailwind|postcss|eslint)\.config\.[cm]?[jt]s)$/)))
                 area = "frontend"
               else area = "backend"
+              if (area == "backend" && stack != "react-spa" && stack != "react-native" &&
+                  (path ~ /^resources\/views\// || path ~ /^app\/(Mail|Notifications)\// ||
+                   (path ~ /^app\// && tolower(path) ~ /pdf/)))
+                views = 1
               print path > (out "/files-" area ".txt")
               n[area]++
               if ($1 != "-") l[area] += $1 + $2
+              if (views) print path > (out "/files-vistas.txt")
+              if ((path in changed) && !ignored) {
+                print path > (out "/delta-" area ".txt")
+                d[area]++
+              }
             }
-            END { for (a in n) printf "%s\t%d\t%d\n", a, n[a], l[a] }
-          ' "$out/numstat.txt" | sort > "$out/areas.tsv"
+            END {
+              for (a in n) printf "%s\t%d\t%d\t%d\n", a, n[a], l[a], d[a] + 0
+            }
+          ' "$DIR/numstat.txt" | sort > "$DIR/areas.tsv"
 
-          areas=$(cut -f1 "$out/areas.tsv" | jq -Rsc 'split("\n") | map(select(length > 0))')
-          mode=$([ "$(jq length <<< "$areas")" -gt 1 ] && echo split || echo single)
-          files=$(awk -F'\t' '{ s += $2 } END { print s + 0 }' "$out/areas.tsv")
-          lines=$(awk -F'\t' '{ s += $3 } END { print s + 0 }' "$out/areas.tsv")
+          # Motores de PDF declarados en composer.json (para las reglas de vistas de servidor).
+          if [ -f composer.json ]; then
+            jq -r '(.require // {}) + (."require-dev" // {}) | keys[]' composer.json \
+              | grep -E '^(mpdf/mpdf|dompdf/dompdf|barryvdh/laravel-dompdf|barryvdh/laravel-snappy|knplabs/knp-snappy|spatie/browsershot|spatie/laravel-pdf)$' \
+              | paste -sd, - > "$DIR/pdf-engines.txt" || true
+          fi
+
+          pr_areas=$(cut -f1 "$DIR/areas.tsv" | jq -Rsc 'split("\n") | map(select(length > 0))')
+          review_areas=$(awk -F'\t' '$4 > 0 { print $1 }' "$DIR/areas.tsv" | jq -Rsc 'split("\n") | map(select(length > 0))')
+          n_pr=$(jq length <<< "$pr_areas")
+          n_review=$(jq length <<< "$review_areas")
+          if [ "$n_pr" -eq 0 ]; then mode=skip                     # PR sin archivos
+          elif [ "$n_review" -eq 0 ]; then mode=none                # nada nuevo que revisar
+          elif [ "$n_pr" -eq 1 ]; then mode=direct
+          else mode=consolidated
+          fi
+          # Sin comentario anterior y nada que revisar: no hay qué actualizar.
+          [ "$mode" = none ] && [ ! -f "$DIR/previous.md" ] && mode=skip
+
+          files=$(awk -F'\t' '{ s += $2 } END { print s + 0 }' "$DIR/areas.tsv")
+          lines=$(awk -F'\t' '{ s += $3 } END { print s + 0 }' "$DIR/areas.tsv")
           {
-            echo "areas=$areas"
+            echo "stack=$stack"
+            echo "pr_areas=$pr_areas"
+            echo "review_areas=$review_areas"
             echo "mode=$mode"
             echo "files=$files"
             echo "lines=$lines"
           } >> "$GITHUB_OUTPUT"
           {
-            echo "### LUPA · plan (${stack:-stack sin declarar})"
-            echo "| Área | Archivos | Líneas |"
-            echo "|---|---|---|"
-            awk -F'\t' '{ printf "| %s | %s | %s |\n", $1, $2, $3 }' "$out/areas.tsv"
+            echo "### LUPA · plan ($stack)"
+            echo "Delta desde: \`${delta_from:-inicio del PR}\` → \`${HEAD_SHA:0:7}\`"
+            echo
+            echo "| Área | Archivos | Líneas | En el delta |"
+            echo "|---|---|---|---|"
+            awk -F'\t' '{ printf "| %s | %s | %s | %s |\n", $1, $2, $3, $4 }' "$DIR/areas.tsv"
+            [ -f "$DIR/files-vistas.txt" ] && echo && echo "Vistas de servidor: $(wc -l < "$DIR/files-vistas.txt") archivos · motor PDF: $(cat "$DIR/pdf-engines.txt" 2>/dev/null || echo 'no declarado')"
             echo
             echo "Modo: **$mode**"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -117,19 +230,19 @@ jobs:
 
   review:
     needs: plan
-    if: ${{ needs.plan.outputs.areas != '[]' }}
+    if: ${{ needs.plan.outputs.review_areas != '[]' && needs.plan.outputs.review_areas != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
       AREA: ${{ matrix.area }}
       MODE: ${{ needs.plan.outputs.mode }}
     strategy:
       matrix:
-        area: ${{ fromJSON(needs.plan.outputs.areas) }}
+        area: ${{ fromJSON(needs.plan.outputs.review_areas) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -152,28 +265,25 @@ jobs:
         env:
           DIR: ${{ runner.temp }}/lupa
         run: |
-          list="$DIR/files-$AREA.txt"
+          args="archivos=$DIR/files-$AREA.txt delta=$DIR/delta-$AREA.txt"
+          [ -f "$DIR/previous.md" ] && args="$args anterior=$DIR/previous.md"
+          if [ "$AREA" = backend ] && [ -s "$DIR/files-vistas.txt" ]; then
+            args="$args vistas=$DIR/files-vistas.txt"
+            [ -s "$DIR/pdf-engines.txt" ] && args="$args pdf=$(cat "$DIR/pdf-engines.txt")"
+          fi
+          if [ "$MODE" = consolidated ]; then
+            cmd="/slas-core:pr-review #$PR parte $AREA $args"
+          else
+            cmd="/slas-core:pr-review #$PR $AREA $args"
+          fi
           {
             echo 'text<<PROMPT_EOF'
-            if [ "$MODE" = split ]; then
-              echo "Ejecuta /slas-core:pr-review #$PR parte $AREA archivos=$list"
-              echo "Responde únicamente con el texto que devuelva LUPA, tal cual, sin añadir nada. No publiques nada en GitHub."
-            else
-              echo "Ejecuta /slas-core:pr-review #$PR $AREA archivos=$list"
-              echo 'Si LUPA responde con la línea "slas-lupa-pr-review skip", no publiques nada y termina.'
-              echo "Si entrega el reporte, publícalo tal cual, sin cambiar nada, con:"
-              echo "gh pr comment $PR --body-file - <<'LUPA_EOF'"
-              echo "<reporte completo>"
-              echo "LUPA_EOF"
-              echo "Si gh pr comment falla por tamaño, no lo recortes tú: termina con error."
-            fi
-            echo "No hagas nada más."
+            echo "Ejecuta $cmd"
+            echo "Responde únicamente con el texto que devuelva LUPA, tal cual, sin añadir nada antes ni después."
+            echo "No publiques nada en GitHub. No hagas nada más."
             echo 'PROMPT_EOF'
           } >> "$GITHUB_OUTPUT"
-          # La parte no publica: sin permiso para comentar.
-          tools="$LUPA_READ_TOOLS"
-          [ "$MODE" = split ] || tools="$tools,Bash(gh pr comment:*)"
-          echo "args=--max-turns 150 --add-dir $DIR --allowedTools \"$tools\"" >> "$GITHUB_OUTPUT"
+          echo "args=--max-turns 150 --add-dir $DIR --allowedTools \"$LUPA_READ_TOOLS\"" >> "$GITHUB_OUTPUT"
 
       - uses: anthropics/claude-code-action@v1
         id: lupa
@@ -185,22 +295,36 @@ jobs:
           prompt: ${{ steps.prompt.outputs.text }}
           claude_args: ${{ steps.prompt.outputs.args }}
 
-      - name: Guardar la parte
-        if: ${{ env.MODE == 'split' }}
+      # Se guarda desde el marcador: lo que el modelo diga antes se descarta.
+      - name: Guardar el resultado
         env:
           EXEC_FILE: ${{ steps.lupa.outputs.execution_file }}
         run: |
-          mkdir -p "$RUNNER_TEMP/part"
-          part="$RUNNER_TEMP/part/$AREA.md"
-          jq -rs '(if (.[0] | type) == "array" then .[0] else . end) | map(select(.type == "result")) | last | .result // ""' "$EXEC_FILE" > "$part"
-          grep -q 'slas-lupa-pr-review-part' "$part" || { echo "::error::La parte $AREA no trae el marcador slas-lupa-pr-review-part"; exit 1; }
-          echo "Parte $AREA: $(wc -c < "$part") caracteres" >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          raw="$RUNNER_TEMP/raw.md"
+          jq -rs '(if (.[0] | type) == "array" then .[0] else . end) | map(select(.type == "result")) | last | .result // ""' "$EXEC_FILE" > "$raw"
+          if [ "$MODE" = consolidated ]; then
+            marker='<!-- slas-lupa-pr-review-part'
+            out="$RUNNER_TEMP/out/$AREA.md"
+          else
+            marker='<!-- slas-lupa-pr-review'
+            out="$RUNNER_TEMP/out/report.md"
+          fi
+          awk -v m="$marker" 'found || index($0, m) == 1 { found = 1; print }' "$raw" > "$out"
+          if grep -q '^<!-- slas-lupa-pr-review skip' "$out"; then
+            echo "LUPA indicó que este PR no se revisa." >> "$GITHUB_STEP_SUMMARY"
+            : > "$out"
+            touch "$RUNNER_TEMP/out/skip"
+            exit 0
+          fi
+          [ -s "$out" ] || { echo "::error::LUPA ($AREA) no devolvió el marcador $marker"; exit 1; }
+          echo "Resultado $AREA: $(wc -c < "$out") caracteres" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
-        if: ${{ env.MODE == 'split' }}
         with:
-          name: lupa-part-${{ matrix.area }}
-          path: ${{ runner.temp }}/part/${{ matrix.area }}.md
+          name: ${{ env.MODE == 'consolidated' && format('lupa-part-{0}', matrix.area) || 'lupa-report' }}
+          path: ${{ runner.temp }}/out
           retention-days: 1
 
       # Si LUPA falla, el motivo queda en el resumen del job y el log completo
@@ -227,12 +351,12 @@ jobs:
 
   consolidate:
     needs: [plan, review]
-    if: ${{ needs.plan.outputs.mode == 'split' }}
+    if: ${{ needs.plan.outputs.mode == 'consolidated' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -249,9 +373,33 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
+          name: lupa-plan
+          path: ${{ runner.temp }}/lupa
+
+      - uses: actions/download-artifact@v4
+        with:
           pattern: lupa-part-*
           path: ${{ runner.temp }}/lupa/parts
           merge-multiple: true
+
+      - name: Prompt de la consolidación
+        id: prompt
+        env:
+          DIR: ${{ runner.temp }}/lupa
+          PR_AREAS: ${{ needs.plan.outputs.pr_areas }}
+          REVIEW_AREAS: ${{ needs.plan.outputs.review_areas }}
+        run: |
+          areas=$(jq -r 'join(",")' <<< "$PR_AREAS")
+          revisadas=$(jq -r 'join(",")' <<< "$REVIEW_AREAS")
+          args="partes=$DIR/parts areas=$areas revisadas=$revisadas"
+          [ -f "$DIR/previous.md" ] && args="$args anterior=$DIR/previous.md"
+          {
+            echo 'text<<PROMPT_EOF'
+            echo "Ejecuta /slas-core:pr-review #$PR consolidar $args"
+            echo "Responde únicamente con el texto que devuelva LUPA, tal cual, sin añadir nada antes ni después."
+            echo "No publiques nada en GitHub. No hagas nada más."
+            echo 'PROMPT_EOF'
+          } >> "$GITHUB_OUTPUT"
 
       - uses: anthropics/claude-code-action@v1
         id: lupa
@@ -260,18 +408,28 @@ jobs:
           github_token: ${{ github.token }}
           plugin_marketplaces: https://github.com/Slas-Developments/ai-infra-code.git
           plugins: ${{ env.LUPA_PLUGINS }}
-          prompt: |
-            Ejecuta /slas-core:pr-review #${{ env.PR }} consolidar partes=${{ runner.temp }}/lupa/parts
-            Publica el reporte que devuelva LUPA tal cual, sin cambiar nada, con:
-            gh pr comment ${{ env.PR }} --body-file - <<'LUPA_EOF'
-            <reporte completo>
-            LUPA_EOF
-            Si gh pr comment falla por tamaño, no lo recortes tú: termina con error.
-            No hagas nada más.
+          prompt: ${{ steps.prompt.outputs.text }}
           claude_args: >-
             --max-turns 80
             --add-dir ${{ runner.temp }}/lupa
-            --allowedTools "${{ env.LUPA_READ_TOOLS }},Bash(gh pr comment:*)"
+            --allowedTools "${{ env.LUPA_READ_TOOLS }}"
+
+      - name: Guardar el reporte
+        env:
+          EXEC_FILE: ${{ steps.lupa.outputs.execution_file }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          jq -rs '(if (.[0] | type) == "array" then .[0] else . end) | map(select(.type == "result")) | last | .result // ""' "$EXEC_FILE" \
+            | awk 'found || index($0, "<!-- slas-lupa-pr-review sha=") == 1 { found = 1; print }' > "$RUNNER_TEMP/out/report.md"
+          [ -s "$RUNNER_TEMP/out/report.md" ] || { echo "::error::La consolidación no devolvió el marcador slas-lupa-pr-review"; exit 1; }
+          echo "Reporte: $(wc -c < "$RUNNER_TEMP/out/report.md") caracteres" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lupa-report
+          path: ${{ runner.temp }}/out
+          retention-days: 1
 
       - name: Motivo del fallo
         if: ${{ failure() && steps.lupa.outputs.execution_file != '' }}
@@ -293,8 +451,81 @@ jobs:
           path: ${{ steps.lupa.outputs.execution_file }}
           retention-days: 7
 
-  notify:
+  publish:
     needs: [plan, review, consolidate]
+    if: >-
+      ${{ always()
+          && needs.plan.result == 'success'
+          && needs.plan.outputs.mode != 'skip'
+          && (needs.review.result == 'success' || needs.review.result == 'skipped')
+          && (needs.consolidate.result == 'success' || needs.consolidate.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MODE: ${{ needs.plan.outputs.mode }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lupa-plan
+          path: ${{ runner.temp }}/lupa
+
+      - uses: actions/download-artifact@v4
+        if: ${{ env.MODE != 'none' }}
+        with:
+          name: lupa-report
+          path: ${{ runner.temp }}/out
+
+      - name: Editar el comentario de LUPA (o crearlo)
+        env:
+          DIR: ${{ runner.temp }}/lupa
+          OUT: ${{ runner.temp }}/out
+        run: |
+          set -euo pipefail
+          body="$RUNNER_TEMP/body.md"
+          if [ "$MODE" = none ]; then
+            # Nada revisable en el delta: el reporte sigue vigente, solo avanza el sha.
+            sed -E "1s/sha=[0-9a-f]+/sha=$HEAD_SHA/" "$DIR/previous.md" > "$body"
+          else
+            if [ -f "$OUT/skip" ]; then echo "LUPA indicó skip: no se publica nada."; exit 0; fi
+            cp "$OUT/report.md" "$body"
+          fi
+          # GitHub cuenta caracteres, no bytes (los emojis y las tildes ocupan varios bytes).
+          size=$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' "$body")
+          if [ "$size" -gt 65000 ]; then
+            echo "::error::El reporte tiene $size caracteres y GitHub admite hasta 65.536 por comentario."
+            exit 1
+          fi
+
+          gh api graphql --paginate \
+            -f query="$LUPA_COMMENTS_QUERY" -f owner="${REPO%/*}" -f repo="${REPO#*/}" -F pr="$PR" \
+            --jq '.data.repository.pullRequest.comments.nodes[] | select(.author.__typename == "Bot") | @json' \
+            > "$RUNNER_TEMP/bot-comments.jsonl"
+          sticky=$(jq -rs 'map(select(.body | startswith("<!-- slas-lupa-pr-review sha="))) | last | .databaseId // empty' "$RUNNER_TEMP/bot-comments.jsonl")
+
+          if [ -n "$sticky" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$sticky" -F body=@"$body" --jq '.html_url'
+          else
+            sticky=$(gh api "repos/$REPO/issues/$PR/comments" -F body=@"$body" --jq '.id')
+            echo "Comentario creado: $sticky"
+          fi
+
+          # Los reviews viejos apilados y los avisos de error quedan ocultos (reversible).
+          jq -r --argjson keep "$sticky" '
+            select(.isMinimized | not) | select(.databaseId != $keep)
+            | if (.body | startswith("<!-- slas-lupa-pr-review sha=")) then "\(.id) OUTDATED"
+              elif (.body | startswith("<!-- slas-lupa-pr-error")) then "\(.id) RESOLVED"
+              else empty end' "$RUNNER_TEMP/bot-comments.jsonl" |
+          while read -r node classifier; do
+            gh api graphql -f query='mutation($id: ID!, $c: ReportedContentClassifiers!) { minimizeComment(input: { subjectId: $id, classifier: $c }) { minimizedComment { isMinimized } } }' \
+              -F id="$node" -F c="$classifier" > /dev/null && echo "Ocultado $node ($classifier)" || echo "::warning::No se pudo ocultar $node"
+          done
+
+  notify:
+    needs: [plan, review, consolidate, publish]
     if: ${{ failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -304,9 +535,27 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - name: Avisar en el PR
+      - name: Avisar en el PR (un solo aviso, se edita)
         run: |
-          gh pr comment "$PR" --repo "${{ github.repository }}" --body "<!-- slas-lupa-pr-error -->
-          ⚠️ **LUPA no pudo completar el review de este PR** (${{ needs.plan.outputs.files }} archivos · ${{ needs.plan.outputs.lines }} líneas · áreas: ${{ needs.plan.outputs.areas }}).
+          set -euo pipefail
+          body="$RUNNER_TEMP/error.md"
+          cat > "$body" <<EOF
+          <!-- slas-lupa-pr-error -->
+          ⚠️ **LUPA no pudo completar el review de este PR** (${{ needs.plan.outputs.files || '?' }} archivos · ${{ needs.plan.outputs.lines || '?' }} líneas · áreas a revisar: ${{ needs.plan.outputs.review_areas || '?' }}).
 
-          El motivo está en el resumen de la [corrida]($RUN_URL). Vuelve a lanzarla con *Re-run failed jobs*; si sigue fallando, corre \`/slas-core:review\` en local y deja el resultado en el PR."
+          El motivo está en el resumen de la [corrida]($RUN_URL). Vuelve a lanzarla con *Re-run failed jobs*; si sigue fallando, corre \`/slas-core:review\` en local y deja el resultado en el PR.
+          EOF
+          existing=$(gh api graphql --paginate \
+            -f query="$LUPA_COMMENTS_QUERY" -f owner="${REPO%/*}" -f repo="${REPO#*/}" -F pr="$PR" \
+            --jq '.data.repository.pullRequest.comments.nodes[]
+                  | select(.author.__typename == "Bot" and (.body | startswith("<!-- slas-lupa-pr-error")))
+                  | "\(.databaseId) \(.id) \(.isMinimized)"' | tail -n 1)
+          if [ -n "$existing" ]; then
+            read -r id node minimized <<< "$existing"
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$body" > /dev/null
+            if [ "$minimized" = true ]; then
+              gh api graphql -f query='mutation($id: ID!) { unminimizeComment(input: { subjectId: $id }) { unminimizedComment { isMinimized } } }' -F id="$node" > /dev/null || true
+            fi
+          else
+            gh api "repos/$REPO/issues/$PR/comments" -F body=@"$body" > /dev/null
+          fi

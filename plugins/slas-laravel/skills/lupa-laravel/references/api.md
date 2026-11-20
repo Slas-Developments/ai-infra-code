@@ -2,7 +2,7 @@
 
 Léelo cuando `stack` sea `laravel-api` y el diff toque Controllers, Form Requests o Resources versionados, o `routes/api.php`. Cubre B1 y B2. La fuente de autoridad es `slas-laravel:api-contract`.
 
-En una API no hay Blade, Inertia, shared props ni Wayfinder: un hallazgo sobre eso es un falso positivo. El contrato es el **JSON de los Resources** y la **forma de las rutas**.
+En una API no hay Inertia, shared props ni Wayfinder: un hallazgo sobre eso es un falso positivo. El contrato es el **JSON de los Resources** y la **forma de las rutas**. Blade solo existe para salidas que genera el servidor (PDF, correo, notificaciones): esas se revisan con [server-views.md](server-views.md).
 
 ## Contrato y versionado
 

@@ -1,9 +1,9 @@
 ---
 name: pr-review
-description: Lanza a LUPA en modo PR, pensado para GitHub Actions al abrir o actualizar un Pull Request de una rama de tarea contra una rama de trabajo (sprint o feature padre); los PR a qa, develop o main no se revisan. Usa como contexto el comment de orientación del PR (🎯 Objetivo · 🧩 Solución · 🧪 Cómo probar · 🚀 Cómo desplegar), contrasta intención, alcance y despliegue contra el diff, aplica el §0 de los packs y no repite lo que cubre el review local ni lo ya reportado o descartado en el PR. Solo lectura; devuelve el reporte para que el workflow lo publique.
+description: Lanza a LUPA en modo PR, pensado para GitHub Actions al abrir o actualizar un Pull Request de una rama de tarea contra una rama de trabajo (sprint o feature padre); los PR a qa, develop o main no se revisan. Usa como contexto el comment de orientación del PR (🎯 Objetivo · 🧩 Solución · 🧪 Cómo probar · 🚀 Cómo desplegar), contrasta intención, alcance y despliegue contra el diff, aplica el §0 de los packs y no repite lo que cubre el review local ni lo ya reportado o descartado en el PR. Entrega un único reporte por PR que se reemplaza en cada push, revisa solo lo que cambió desde el review anterior y dice qué se corrigió. Solo lectura; devuelve el reporte para que el workflow lo publique.
 context: fork
 agent: slas-core:lupa
-argument-hint: "<#PR> [backend|frontend archivos=<lista>] [parte <área> archivos=<lista>] [consolidar partes=<dir>]"
+argument-hint: "<#PR> [<área> archivos=<lista> delta=<lista> anterior=<md> vistas=<lista> pdf=<motores>] [parte <área> …] [consolidar partes=<dir> areas=<a,b> revisadas=<a> anterior=<md>]"
 ---
 
 # Code review de Pull Request (LUPA · modo PR)
@@ -15,20 +15,45 @@ PR pedido: $ARGUMENTS
 - Número (`42` o `#42`) → ese PR.
 - Vacío → el PR de la rama actual: `gh pr view --json number`. Si no hay PR, detente y dilo: este modo no revisa ramas sueltas (para eso está `/slas-core:review`).
 
-### Corridas por área
+### Un solo reporte por PR
 
-El workflow clasifica los archivos del PR en **backend** y **frontend** y deja la lista de cada área en `files-<área>.txt`, un archivo por línea. Si el PR solo toca un área, se revisa esa área. Si toca las dos, cada una se revisa en paralelo y una corrida final las une.
+El PR tiene **un** comentario de LUPA y el workflow lo **reemplaza** en cada push. Tu reporte sustituye al anterior: tiene que ser completo por sí solo (lo pendiente de antes sigue en él) y decir qué se corrigió desde la revisión anterior. Nunca hagas comentarios en líneas de código ni reviews de GitHub.
 
-| Argumentos | Modo | Qué haces |
+### Áreas según el stack
+
+El workflow clasifica los archivos del PR según el `stack` de `.claude/ai-infra.json`:
+
+| Stack | Áreas que pueden existir |
+|---|---|
+| `laravel-api` | backend |
+| `react-spa`, `react-native` | frontend |
+| `monolith-inertia` | backend y frontend |
+
+- **El reporte solo tiene secciones de las áreas que el PR toca.** Un área que el stack no tiene no aparece, ni siquiera como `n/a`: en una API no se habla de frontend, en una SPA no se habla de backend.
+- En un monolito, si el PR solo toca un lado, el reporte es de ese lado. Si toca los dos (en el mismo commit o en pushes distintos), es **un** reporte con los dos, consolidado.
+- **Vistas de servidor** (PDF, correo, notificaciones: `resources/views/**`, `app/Mail`, `app/Notifications`, lo que tenga `pdf` en `app/`) son **backend**, también en un monolito. Las recibes en `vistas=<lista>` y el motor de PDF del proyecto en `pdf=<motores>`. Las revisas con la referencia de vistas de servidor del pack backend (`lupa-laravel` → `server-views.md`), no con los packs de React. La vista raíz de Inertia (`resources/views/app.blade.php`) es frontend.
+
+### Argumentos
+
+| Argumento | Qué es |
+|---|---|
+| `archivos=<ruta>` | Todos los archivos del área en el PR (contra su base). Define qué secciones y qué cobertura tiene el reporte |
+| `delta=<ruta>` | Los archivos del área que cambiaron desde el review anterior. **Es lo que revisas a fondo** (§4). En la primera revisión, o tras un force-push, es igual a `archivos` |
+| `anterior=<ruta>` | El reporte publicado antes (el comentario que vas a reemplazar). Sin él, es la primera revisión |
+| `vistas=<ruta>` | Subconjunto de backend con vistas de servidor |
+| `pdf=<motores>` | Paquetes de PDF declarados en `composer.json` (`mpdf/mpdf`, `barryvdh/laravel-dompdf`, `spatie/browsershot`…) |
+| `areas=<a,b>` · `revisadas=<a>` | Solo en la consolidación: áreas del PR y áreas revisadas en esta corrida |
+
+| Invocación | Modo | Qué haces |
 |---|---|---|
-| `#n` | Completo | Todo el diff, §1–§6 |
-| `#n backend archivos=<ruta>` (o `frontend`) | Área única | Solo los archivos de la lista y el pack de ese lado. Reporte final completo, §1–§6 |
-| `#n parte backend archivos=<ruta>` (o `frontend`) | Parte | Solo la revisión técnica de esa área (§7). No haces §2, §3 ni §4: los hace la consolidación |
-| `#n consolidar partes=<dir>` | Consolidación | Unes las partes, haces §2, §3 y §4 y la coherencia entre capas, y entregas el reporte final (§8) |
+| `#n` | Completo | Todo el diff, §1–§6 (uso manual, sin workflow) |
+| `#n <área> archivos=… delta=… [anterior=…]` | Directo | PR de una sola área. Reporte final completo, §1–§6 |
+| `#n parte <área> archivos=… delta=… [anterior=…]` | Parte | Revisión técnica del área y seguimiento de sus hallazgos anteriores (§7). No haces §2 ni §3: los hace la consolidación |
+| `#n consolidar partes=<dir> areas=… revisadas=… [anterior=…]` | Consolidación | Unes las partes nuevas con las secciones arrastradas del reporte anterior, haces §2, §3, §4 y la coherencia entre capas, y entregas el reporte final (§8) |
 
 - La lista de archivos manda: no revises archivos de fuera de ella, aunque estén en el diff. Si la lista no existe o está vacía, detente y dilo.
 - Los packs se cargan **solo los del área**: backend → `lupa-laravel`; frontend → `lupa-react` + `lupa-inertia` (monolito), `lupa-react` + `lupa-spa` o `lupa-rn`, según el `stack`.
-- Dentro de un área sigue valiendo la lectura por lotes de §1.1, si el área es grande.
+- Dentro de un área sigue valiendo la lectura por lotes de §1.1, sobre los archivos del delta.
 
 **Solo PRs contra ramas de trabajo.** El review se hace cuando una rama de tarea (`task/FB-50`) entra a su rama de trabajo padre (un sprint o un `feature` que agrupa tareas, como `feature/FB-005`). Si la base del PR es `testBranch` (`qa`), `releaseFrom` (`develop`/`dev`) o `main`, **no revises**: lo que llega ahí ya pasó sus reviews (a `qa` va a probarse; a `develop` y `main`, aprobado). Devuelve solo esta línea y termina:
 
@@ -61,7 +86,7 @@ git diff "$mb"...HEAD --numstat        # archivos y líneas (+/−) de cada uno
 
 ### 1.1 Lectura del diff: completa o por lotes
 
-Suma las líneas `+` y `−` de los archivos que sí se revisan.
+Suma las líneas `+` y `−` de los archivos que sí se revisan: los del `delta` (o todo el diff en modo completo). Cada archivo del delta se lee con su diff contra la base del PR (`git diff "$mb"...HEAD -- <archivo>`), no solo con lo del último push, para ver el cambio entero de la tarea.
 
 - **PR chico** (≤ 40 archivos y ≤ 1.500 líneas): lee el diff de una vez con `git diff "$mb"...HEAD`.
 - **PR grande** (más que eso, sin tope superior): **modo por lotes**. Nunca pidas el diff entero en un solo comando: la salida se trunca y el review queda a medias sin que se note.
@@ -113,29 +138,39 @@ Cada comprobación termina en ✅, 🟡 #n, 🔴 #n o `n/a` con motivo.
 
 **El contexto explica, nunca perdona.** Nada del comment baja un 🔴 de §0 ni un 🔴 con regla citada. Si la justificación choca con §0, el 🔴 se mantiene y en el hallazgo se dice por qué la justificación no alcanza.
 
-## 4. Sin redundancia entre corridas
+## 4. Seguimiento entre corridas
 
-1. Busca en `comments` tu reporte anterior: contiene el marcador `<!-- slas-lupa-pr-review`. Usa el más reciente.
-2. Si existe, compara sus hallazgos con el diff actual:
-   - **✅ Resuelto**: la línea o el patrón ya no está.
-   - **⏳ Pendiente**: sigue igual. Se lista con su número anterior, ubicación y una línea. **No se vuelve a explicar.**
-   - **🆕 Nuevo**: aparece en este push. Se reporta completo.
-3. **Descartes humanos**: si una persona (no un bot) respondió después del reporte descartando un hallazgo (`#2 no`, "descartado", "no aplica"), no lo vuelvas a reportar; queda en Notas como `#2 descartado por @<usuario>`. Un descarte nunca aplica a un 🔴 de §0: ese sigue en ⏳ Pendiente con la nota.
-4. Numera los hallazgos nuevos a continuación del último número del reporte anterior para no reutilizarlos.
+El reporte anterior es el de `anterior=<ruta>`. Si no te lo pasan (uso manual), búscalo en `comments`: el más reciente que empiece con `<!-- slas-lupa-pr-review sha=`. Su marcador trae `sha=` (lo revisado entonces) y `rev=` (número de revisión). Sin reporte anterior, es la revisión 1 y todo es 🆕.
+
+1. **Clasifica cada hallazgo anterior**, sin volver a explicarlo:
+   - Su archivo **ya no está** en `archivos` del área → **✅ Corregido** (`ya no forma parte del PR`).
+   - Su archivo **no está en el `delta`** → **⏳ Pendiente** sin releerlo: nadie lo tocó.
+   - Su archivo **está en el `delta`** → abre esa ubicación en HEAD (la línea puede haberse movido: búscala por el patrón, no solo por el número).
+     - El problema ya no está → **✅ Corregido**, con una línea de evidencia: qué cambió y dónde (`{!! $diagnosis !!}` → `{{ $diagnosis }}` en `medical-report.blade.php:31`).
+     - Sigue → **⏳ Pendiente**, con su número, ubicación actual y una línea.
+     - Cambió de forma pero el problema sigue (otra línea, otro método) → ⏳ con la ubicación nueva.
+2. **🆕 Nuevos**: solo salen de los archivos del `delta`. Antes de reportar uno, comprueba que no sea un ⏳ con otra ubicación.
+3. **No releas lo que no cambió.** Lo que el review anterior ya dio por bueno en archivos fuera del delta sigue bueno. La tabla §0 se arrastra: un punto ✅ fuera del delta sigue ✅; un punto con ⏳ conserva su `🔴 #n`.
+4. **Descartes humanos**: si una persona (no un bot) respondió después del reporte descartando un hallazgo (`#2 no`, "descartado", "no aplica"), no lo vuelvas a reportar; queda en Notas como `#2 descartado por @<usuario>`. Un descarte nunca aplica a un 🔴 de §0: ese sigue en ⏳ Pendiente con la nota.
+5. **Numeración**: los ⏳ conservan su número. Los 🆕 siguen al número más alto que haya tenido el PR, aunque ese hallazgo ya esté corregido. Un número nunca se reutiliza.
+6. El veredicto se calcula con lo vigente (⏳ + 🆕). Los ✅ no cuentan.
 
 ## 5. Paquetes, perfil y rules
 
 Igual que en `/slas-core:review`: lee `.claude/ai-infra.json` (`stack`), carga con la herramienta Skill los packs `lupa-*` del stack, lee la skill `project-profile` y las rules de `.claude/rules/` que cubren las rutas del diff. Si el diff toca un solo lado, carga solo el pack de ese lado. Recorre **primero** el §0 de cada pack.
 
+Con `vistas=`, lee además `references/server-views.md` de `lupa-laravel` y aplícala a esos archivos con el motor de `pdf=`. Esa referencia manda sobre cualquier otra que diga que el stack no tiene Blade.
+
 Si un pack no está instalado en el entorno (p. ej. el plugin no se instaló en CI), dilo en la cabecera del reporte y revisa con las rules disponibles. Nunca inventes su contenido.
 
 ## 6. Entrega
 
-Devuelve **solo** el reporte con el formato de `slas-core:review-report` en **modo PR**:
+Devuelve **solo** el reporte con el formato de `slas-core:review-report` en **modo PR**, sin texto antes ni después:
 
-- Primera línea, literal: `<!-- slas-lupa-pr-review sha=<headRefOid> -->`.
+- Primera línea, literal: `<!-- slas-lupa-pr-review sha=<headRefOid> rev=<n> areas=<áreas del PR> -->`. `rev` es el del reporte anterior + 1 (1 si no hay).
 - Título `# Code Review — PR #<n> · <título>`.
-- Incluye la sección `## Contexto del PR` de `review-report`.
+- Incluye las secciones `## Contexto del PR` y `## Seguimiento` de `review-report`.
+- Si el stack es `monolith-inertia`, al final, antes de la línea de cierre, el bloque oculto de contratos de cada área del PR (`review-report` → Contratos ocultos). Lo usa la consolidación del próximo push para revisar la coherencia entre capas sin releer el área que no cambió.
 - Termina con la línea de cierre literal de `review-report`.
 - **Tamaño máximo: 60.000 caracteres** (GitHub rechaza comentarios de más de 65.536 y el reporte se perdería entero). En un PR grande:
   - Los 🔴 van todos. Si varios incumplen la misma regla con el mismo patrón, van en **un** hallazgo con la lista de ubicaciones, no uno por línea.
@@ -146,28 +181,33 @@ Devuelve **solo** el reporte con el formato de `slas-core:review-report` en **mo
 
 Revisas un área y le dejas a la consolidación todo lo que necesita para no volver a leer tu código:
 
-1. §1 y §1.1 con la lista de archivos del área. §5 solo con los packs del área: §0 completo, del resto solo 🔴, y la búsqueda de duplicados.
-2. No lees el comment de orientación ni los reportes anteriores: eso es de la consolidación.
-3. Confirma en el código cada hallazgo antes de incluirlo. Lo que no confirmes va como presunto.
-4. Devuelve **solo** esto, sin numerar los hallazgos (los numera la consolidación):
+1. §1 y §1.1 con los archivos del `delta` del área. §5 solo con los packs del área: §0 completo, del resto solo 🔴, y la búsqueda de duplicados. En backend con `vistas=`, carga también la referencia de vistas de servidor.
+2. No lees el comment de orientación: eso es de la consolidación.
+3. **Seguimiento del área**: si hay `anterior=`, toma sus hallazgos cuyo archivo esté en `archivos` de tu área (o cuya sección sea la tuya) y clasifícalos con §4. Tú lees el código; la consolidación no podrá comprobarlos.
+4. Confirma en el código cada hallazgo antes de incluirlo. Lo que no confirmes va como presunto.
+5. Devuelve **solo** esto. Los 🆕 van sin número (los numera la consolidación); los anteriores, con el suyo:
 
 ````markdown
 <!-- slas-lupa-pr-review-part area=<área> sha=<headRefOid> -->
 ## Parte <área>
-Packs: <packs cargados> · Cobertura: <revisados>/<total> archivos · <K> lotes · ignorados: <n>
+Packs: <packs cargados> · Cobertura: <revisados del delta>/<total del área> archivos · <K> lotes · ignorados: <n>
 
 ### §0 · <pack>
 | Punto | Estado | Ubicación o motivo |
 |---|---|---|
 
-### Hallazgos
+### Seguimiento
+- #<n> ✅ `archivo:línea` · <qué cambió>
+- #<n> ⏳ `archivo:línea` · <una línea>
+
+### Hallazgos nuevos
 - 🔴|🟡 `archivo:línea` · <regla citada> · <consecuencia> · presunto: sí|no
   ```<lenguaje>
   <snippet propuesto, sin aplicar>
   ```
 
 ### Despliegue
-<migraciones, variables de entorno, config/*, seeders, comandos, colas que trae el área; "ninguno" si no hay>
+<migraciones, variables de entorno, config/*, seeders, comandos, colas que trae el área en todo el PR; "ninguno" si no hay>
 
 ### Contratos
 - Expone (backend): rutas nuevas o cambiadas (nombre, método, URL), props de cada página Inertia, Resources/DTO con sus campos, eventos.
@@ -181,16 +221,17 @@ El tamaño máximo de una parte es de 30.000 caracteres. Para que quepa, aplica 
 
 ## 8. Modo consolidación
 
-Recibes en `partes=<dir>` un archivo `<área>.md` por área. **No vuelves a revisar el código de las áreas**: confías en las partes y solo lees código para confirmar lo de los pasos 3 y 4.
+Recibes en `partes=<dir>` un archivo `<área>.md` por cada área de `revisadas`. Las áreas de `areas` que no están en `revisadas` no cambiaron desde el review anterior: **se arrastran** de `anterior`. **No vuelves a revisar el código de las áreas**: confías en las partes y solo lees código para confirmar lo de los pasos 4 y 5.
 
-1. Lee todas las partes. Si falta una o no trae su marcador `slas-lupa-pr-review-part`, dilo en la cabecera (`⚠️ parte <área> no disponible`). El veredicto no puede ser ✅ con un área sin revisar.
-2. §1 solo para el contexto: `gh pr view` y `git diff "$mb"...HEAD --name-status`. No leas el diff completo.
-3. Haz §2 y §3 con la lista de archivos y las secciones **Despliegue** de las partes. Si dudas de un punto de despliegue, abre ese archivo concreto.
-4. **Coherencia entre capas**: cruza lo que **Expone** el backend con lo que **Consume** el frontend (props, rutas, tipos, nombres de campos). Una diferencia que confirmes en el código y que rompa la pantalla o el contrato es 🔴, con la regla del pack que la cubre. Si no la puedes confirmar, va como presunto.
-5. Haz §4 contra el reporte anterior. Numera todos los hallazgos de forma continua, primero los 🔴 y después los 🟡, siguiendo el último número del reporte anterior.
-6. Une las tablas §0 por pack. Cobertura total = suma de las partes.
-7. Entrega con §6. El reporte final es uno solo, como si fuera una corrida completa. En la cabecera va `Revisión por áreas: backend + frontend`.
+1. Lee todas las partes. Si falta una de `revisadas` o no trae su marcador `slas-lupa-pr-review-part`, dilo en la cabecera (`⚠️ parte <área> no disponible`). El veredicto no puede ser ✅ con un área sin revisar.
+2. **Áreas arrastradas**: copia del reporte anterior sus filas de §0, sus hallazgos vigentes (como ⏳, con su número y una línea) y su bloque de contratos oculto. En su sección va `sin cambios desde la revisión <rev anterior>`. Si `anterior` no trae esa área (no debería pasar), dilo en la cabecera y no des ✅.
+3. §1 solo para el contexto: `gh pr view` y `git diff "$mb"...HEAD --name-status`. No leas el diff completo.
+4. Haz §2 y §3 con la lista de archivos y las secciones **Despliegue** de las partes y del reporte anterior. El contexto del PR se rehace siempre, aunque solo haya cambiado un área. Si dudas de un punto de despliegue, abre ese archivo concreto.
+5. **Coherencia entre capas**: cruza lo que **Expone** el backend con lo que **Consume** el frontend (props, rutas, tipos, nombres de campos), tomando los contratos de las partes nuevas y, para el área arrastrada, los del bloque oculto del reporte anterior. Una diferencia que confirmes en el código y que rompa la pantalla o el contrato es 🔴, con la regla del pack que la cubre. Si no la puedes confirmar, va como presunto.
+6. **Seguimiento**: une el `### Seguimiento` de cada parte, los ⏳ de las áreas arrastradas y la clasificación (§4) de los hallazgos de contexto y de coherencia del reporte anterior. Numera los 🆕 de forma continua (primero 🔴, después 🟡) siguiendo §4.5.
+7. Une las tablas §0 por pack. Cobertura total = áreas del PR.
+8. Entrega con §6. El reporte final es uno solo. En la cabecera va `Revisión por áreas: <áreas> · revisadas en este push: <revisadas>`.
 
 ## 9. Antes de entregar (todos los modos)
 
-§0 de cada pack completo · cobertura completa (§1.1) · §3 con estado en cada punto (salvo en modo parte) · ningún 🔴 sin regla citada · cero archivos modificados · `git status` sin cambios · no ejecutaste `gh pr comment`, `gh pr review` ni nada que escriba en GitHub.
+§0 de cada pack completo · cobertura completa del delta (§1.1) · §3 con estado en cada punto (salvo en modo parte) · cada hallazgo anterior clasificado ✅/⏳ (§4) · ningún 🔴 sin regla citada · ninguna sección de un área que el PR no toca · cero archivos modificados · `git status` sin cambios · no ejecutaste `gh pr comment`, `gh pr review` ni nada que escriba en GitHub · ningún comentario en líneas de código.
