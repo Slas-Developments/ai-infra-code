@@ -2,13 +2,22 @@
 
 ## Sin publicar
 
+- **LUPA en Actions**: se cambia a la acción oficial de Codex con `OPENAI_API_KEY`. Los jobs de revisión y consolidación usan las reglas del catálogo privado con `AI_INFRA_TOKEN` y Codex trabaja con un perfil de solo lectura.
+
+- **Codex**: se retira como destino de los mirrors. Instala sus plugins desde el catálogo nativo y los subagentes en el perfil personal. Se documenta la revisión manual de un PR abierto con LUPA en Codex.
+
+- `ai-infra init` pide seleccionar el stack en la primera preparación interactiva. Sin terminal interactiva, exige `--stack` si el proyecto aún no declara uno.
+
+- **Distribución nativa**: un registro de stacks controla los plugins y agentes de Claude Code y Codex. Los proyectos nuevos usan contexto compartido y la instalación personal de agentes Codex. La migración conserva las copias locales modificadas.
+
+- **Codex**: catálogo privado instalable en `.agents/plugins/marketplace.json`, con los seis plugins y sus skills generados desde Claude Code. `init --codex` materializa los agentes, las reglas y el perfil del proyecto, y usa los hooks empaquetados en `slas-core`.
+
 - **templates · lupa-pr-review.yml**: un solo comentario de LUPA por PR, que se edita en cada push en vez de apilar uno nuevo. Publica un job `publish` (shell, no el modelo: LUPA ya no tiene permiso para comentar) que busca el comentario con el marcador `slas-lupa-pr-review sha=`, lo edita o lo crea, y oculta como *outdated* los reviews viejos apilados y los avisos de error. El aviso de error (`slas-lupa-pr-error`) también es uno solo y se edita.
 - **templates · lupa-pr-review.yml**: `plan` exige un `stack` válido en `.claude/ai-infra.json` (ya no trata un stack sin declarar como monolito), lee el comentario anterior y calcula el **delta**: los archivos del PR que cambiaron desde el `sha` del último review publicado (todo el PR en la primera corrida o tras un force-push). Solo se revisan las áreas del delta. Modos: `direct` (PR de una sola área), `consolidated` (monolito con backend y frontend: partes del delta + consolidación que arrastra el área sin cambios), `none` (el delta solo trae `specs/`, lockfiles o build: no corre Claude, solo avanza el `sha`).
 - **templates · lupa-pr-review.yml**: las vistas de servidor (`resources/views/**` salvo `app.blade.php` de Inertia, `app/Mail`, `app/Notifications`, rutas con `pdf` en `app/`) son backend en cualquier stack, con la lista aparte (`files-vistas.txt`) y el motor de PDF leído de `composer.json`. En un monolito ya no se mandan a frontend.
 - **slas-core · pr-review**: argumentos `delta=`, `anterior=`, `vistas=`, `pdf=` y, en la consolidación, `areas=` y `revisadas=`. §4 pasa a **Seguimiento**: lo de fuera del delta queda ⏳ sin releer, lo del delta se verifica en HEAD y cada ✅ trae la evidencia de qué cambió; los números no se reutilizan. Las partes hacen el seguimiento de su área (la consolidación no lee código) y la consolidación arrastra del reporte anterior las áreas sin cambios. El reporte nunca menciona un área que el PR o el stack no tienen, y nunca comenta sobre líneas de código.
 - **slas-core · review-report**: marcador `sha= rev= areas=`, nueva sección `## Seguimiento` (corregidos con evidencia, pendientes, nuevos) y, en monolitos, bloque oculto `slas-lupa-contracts` por área para revisar la coherencia entre capas en el próximo push.
 - **slas-laravel · lupa-laravel**: referencia `server-views.md` para PDF, correo y notificaciones renderizados por el servidor: `{!! !!}` con datos externos, recursos remotos (SSRF), consultas en la vista y datos sensibles en asunto o nombre de archivo como bloqueantes; CSS según el motor (mPDF, dompdf, Browsershot, Snappy), fuentes, saltos de página, colas y test de render. `api.md` deja de tratar todo Blade como falso positivo en una API.
-- **templates · lupa-pr-review.yml**: autentica con la sesión de Claude (`claude_code_oauth_token` ← secret `CLAUDE_CODE_OAUTH_TOKEN`, generado con `claude setup-token`) en vez de `ANTHROPIC_API_KEY`. El review consume los límites del plan Pro/Max, no créditos de API (con el saldo de API agotado, las corridas fallaban con «Credit balance is too low»).
 
 - **slas-core · pr-review**: la plantilla de la parte (§7) usa un bloque de cuatro backticks para que el snippet anidado no la corte, y `argument-hint` muestra los modos por área.
 

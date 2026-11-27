@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "slas-spa",
+  "version": "0.1.0",
+  "description": "Frontends React + TS (SPA con Vite): IRIS, arquitectura Service-Hook-Component, consumo de API, SEO y review"
+}

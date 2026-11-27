@@ -1,6 +1,6 @@
 {
   "name": "slas-core",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Núcleo transversal: LUPA (review), THOT (commits y comments), HERMES (ramas), flujo git, hooks de seguridad y espejo multi-IA",
   "author": {
     "name": "SLAS Developments"

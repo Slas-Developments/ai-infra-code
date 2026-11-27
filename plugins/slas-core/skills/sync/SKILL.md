@@ -1,14 +1,13 @@
 ---
 name: sync
-description: Sincroniza las rules de trabajo de ai-infra-code en .claude/rules/rules-infra/ del proyecto con la versión instalada de los plugins, y regenera el espejo multi-IA.
+description: Sincroniza las reglas de trabajo y el contexto compartido del proyecto SLAS con los estándares de su stack.
 disable-model-invocation: true
 ---
 
 # Sincronizar rules de trabajo
 
 ```bash
-ai-infra sync
-ai-infra mirror
+ai-infra sync-project
 ```
 
 Si `ai-infra` no está en el PATH, usa `node .ai-infra/bin/ai-infra.cjs`.
@@ -17,4 +16,4 @@ Si `ai-infra` no está en el PATH, usa `node .ai-infra/bin/ai-infra.cjs`.
 - **Nunca edites `rules-infra/` a mano**: los cambios se proponen en el repo ai-infra-code.
 - Las reglas propias del proyecto van en `.claude/rules/business/`.
 
-Al terminar, muestra la lista de cambios y recuerda que deben subirse a git junto con el espejo.
+Al terminar, muestra la lista de cambios del proyecto. Cada persona actualiza su instalación de plugins en su entorno.

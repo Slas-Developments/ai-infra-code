@@ -1,0 +1,80 @@
+{
+  "name": "slas-ai-infra-code",
+  "interface": {
+    "displayName": "SLAS · Infraestructura de código"
+  },
+  "plugins": [
+    {
+      "name": "slas-core",
+      "source": {
+        "source": "local",
+        "path": "./dist/codex/slas-core"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "slas-laravel",
+      "source": {
+        "source": "local",
+        "path": "./dist/codex/slas-laravel"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "slas-react",
+      "source": {
+        "source": "local",
+        "path": "./dist/codex/slas-react"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "slas-inertia",
+      "source": {
+        "source": "local",
+        "path": "./dist/codex/slas-inertia"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "slas-spa",
+      "source": {
+        "source": "local",
+        "path": "./dist/codex/slas-spa"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "slas-mobile",
+      "source": {
+        "source": "local",
+        "path": "./dist/codex/slas-mobile"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

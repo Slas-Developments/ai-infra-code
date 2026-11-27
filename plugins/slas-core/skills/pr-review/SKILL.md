@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Lanza a LUPA en modo PR, pensado para GitHub Actions al abrir o actualizar un Pull Request de una rama de tarea contra una rama de trabajo (sprint o feature padre); los PR a qa, develop o main no se revisan. Usa como contexto el comment de orientación del PR (🎯 Objetivo · 🧩 Solución · 🧪 Cómo probar · 🚀 Cómo desplegar), contrasta intención, alcance y despliegue contra el diff, aplica el §0 de los packs y no repite lo que cubre el review local ni lo ya reportado o descartado en el PR. Entrega un único reporte por PR que se reemplaza en cada push, revisa solo lo que cambió desde el review anterior y dice qué se corrigió. Solo lectura; devuelve el reporte para que el workflow lo publique.
+description: Lanza a LUPA para revisar un PR abierto de una rama de tarea a su rama de trabajo, manualmente o desde GitHub Actions. Consulta el PR y su diff, usa el comentario de orientación como contexto y contrasta intención, alcance y despliegue con los packs del stack. Los PR a qa, develop o main se omiten. Solo lectura. Devuelve el reporte al chat en modo manual o al workflow en CI.
 context: fork
 agent: slas-core:lupa
 argument-hint: "<#PR> [<área> archivos=<lista> delta=<lista> anterior=<md> vistas=<lista> pdf=<motores>] [parte <área> …] [consolidar partes=<dir> areas=<a,b> revisadas=<a> anterior=<md>]"
@@ -8,7 +8,7 @@ argument-hint: "<#PR> [<área> archivos=<lista> delta=<lista> anterior=<md> vist
 
 # Code review de Pull Request (LUPA · modo PR)
 
-Revisa el PR indicado. **Solo lectura: no corrijas nada ni publiques nada.** Quien te invoca (el workflow) publica el reporte.
+Revisa el PR indicado. **Solo lectura: no corrijas nada ni publiques nada.** Si te invoca una persona, consulta GitHub con `gh` autenticado y devuelve el reporte en el chat. En CI, el workflow se encarga de publicarlo.
 
 PR pedido: $ARGUMENTS
 

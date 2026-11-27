@@ -62,7 +62,7 @@ rg -n "parseFloat\(|Number\(" src/ --glob '*.tsx' --glob 'src/hooks/**'
 ```bash
 # Errores tragados
 rg -n "catch\s*(\(\w*\))?\s*\{\s*\}" src/
-rg -n -A2 "catch" src/hooks/ | rg "console\.(log|error)" 
+rg -n -A2 "catch" src/hooks/ | rg "console\.(log|error)"
 
 # Efectos de lectura sin cancelación (abre los hooks con hits y comprueba AbortController)
 rg --files-without-match "AbortController|signal" $(rg -l "useEffect" src/hooks/)
