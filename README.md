@@ -6,6 +6,8 @@ Es un **repositorio privado de plugins de SLAS**, con catálogos instalables par
 
 Las versiones se declaran por plugin. Consulta [las convenciones](docs/CONVENTIONS.md) para mantener la fuente común y [la propuesta original](docs/PROPUESTA.md) para el historial del diseño.
 
+**¿Vas a usar Codex?** Sigue el [orden de instalación](#instalación-paso-a-paso-en-codex): instala `slas-core`, ejecuta `$init` en el proyecto y luego agrega los plugins que indique el stack.
+
 ## Agentes
 
 | Agente | Significado | Rol |
@@ -49,13 +51,13 @@ Necesitas Codex CLI, Node ≥ 18, Git y acceso de lectura al repo privado. Cada 
    codex plugin add slas-core@slas-ai-infra-code
    ```
 
-2. **Prepara el proyecto.** Abre una sesión nueva de Codex en la raíz del repo consumidor y envía la skill siguiente. Sustituye `FB` por el prefijo del proyecto. La skill te pide elegir el stack si el proyecto aún no tiene uno y usa la copia del marketplace para preparar el proyecto y los subagentes personales.
+2. **Elige el stack dentro del proyecto.** Abre una sesión nueva de Codex desde la raíz del repo consumidor. Envía el siguiente mensaje en Codex, no como comando de PowerShell o Bash. Cambia `FB` por el prefijo del proyecto. `$init` te pide elegir el stack si falta y prepara el proyecto y los subagentes personales.
 
    ```text
    $init FB
    ```
 
-3. **Instala el resto de plugins del stack.** Desde `/plugins` en Codex o con `codex plugin add` en la terminal. Para API Laravel, por ejemplo, agrega `slas-laravel` al núcleo. Para los demás stacks, usa la tabla anterior.
+3. **Instala los plugins que te indicó `$init`.** Puedes usar `/plugins` dentro de Codex o `codex plugin add` en la terminal. El siguiente comando es solo el ejemplo para API Laravel. Instalar `slas-laravel` por sí solo no abre el selector de stack.
 
    ```bash
    codex plugin add slas-laravel@slas-ai-infra-code
