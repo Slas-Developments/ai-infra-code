@@ -2,9 +2,9 @@
 
 Infraestructura de IA para el desarrollo de código de **SLAS**.
 
-Es un **marketplace privado de plugins de Claude Code** con los agentes, skills, rules y hooks que usa el equipo en todos sus proyectos. Incluye un **espejo automático** para otros entornos de IA (Codex, Kiro, Grok, Cursor, Copilot, Factory, Gemini y Amp).
+Es un **repositorio privado de plugins de SLAS**, con catálogos instalables para Claude Code y Codex. Los dos catálogos usan la misma fuente en `plugins/`. Cada persona instala el catálogo de su entorno y cada proyecto declara un stack. El espejo queda disponible para instalaciones heredadas.
 
-> Versión 0.1.1. Diseño y decisiones en [docs/PROPUESTA.md](docs/PROPUESTA.md); estado y hallazgos en su §13. Convenciones para escribir skills, agentes y rules en [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
+Las versiones se declaran por plugin. Consulta [las convenciones](docs/CONVENTIONS.md) para mantener la fuente común y [la propuesta original](docs/PROPUESTA.md) para el historial del diseño.
 
 ## Agentes
 
@@ -29,14 +29,54 @@ Es un **marketplace privado de plugins de Claude Code** con los agentes, skills,
 | `slas-spa` | IRIS, arquitectura SPA, consumo de API, SEO, review SPA |
 | `slas-mobile` | NOVA, arquitectura React Native, composición, UX/UI móvil, review RN |
 
-| Stack (`--stack`) | Plugins que activa `init` |
-|---|---|
-| `monolith-inertia` | core, laravel, react, inertia |
-| `laravel-api` | core, laravel |
-| `react-spa` | core, react, spa |
-| `react-native` | core, mobile |
+| Stack | ID (`--stack`) | Plugins |
+|---|---|---|
+| Monolito Laravel + Inertia + React | `monolith-inertia` | core, laravel, react, inertia |
+| API Laravel | `laravel-api` | core, laravel |
+| Frontend React SPA | `react-spa` | core, react, spa |
+| Móvil React Native + Expo | `react-native` | core, mobile |
 
-## Instalación paso a paso
+React SPA y React Native son stacks de cliente. Sus plugins de consumo de API se reutilizan con cualquier backend compatible con el contrato del proyecto.
+
+## Instalación paso a paso en Codex
+
+Necesitas Codex CLI, Node ≥ 18, Git y acceso de lectura al repo privado. Cada persona instala los plugins en su perfil. El equipo prepara el stack una vez por proyecto.
+
+1. **Registra el catálogo y clona la infraestructura.** Si usas GitHub CLI para autenticar Git, ejecuta primero `gh auth login` y `gh auth setup-git`. Puedes reutilizar un clon existente de la misma revisión del catálogo.
+
+   ```bash
+   codex plugin marketplace add Slas-Developments/ai-infra-code --ref main
+   git clone https://github.com/Slas-Developments/ai-infra-code.git
+   ```
+
+2. **Prepara el proyecto.** Desde la raíz del repo consumidor, usa el CLI de ese clon. Cambia la ruta de ejemplo y `FB` por los valores del proyecto. El menú permite elegir el stack o puedes indicarlo con `--stack`. Si ya existe un stack declarado, el CLI lo reutiliza.
+
+   ```bash
+   node "/ruta/al/clon/ai-infra-code/plugins/slas-core/bin/ai-infra.cjs" init --codex --prefix FB
+   ```
+
+3. **Instala los plugins que indicó el CLI.** Para API Laravel, por ejemplo, instala `slas-core` y `slas-laravel`. Para los demás stacks, usa la tabla anterior. El paso de subagentes se ejecuta una vez por persona.
+
+   ```bash
+   codex plugin add slas-core@slas-ai-infra-code
+   codex plugin add slas-laravel@slas-ai-infra-code
+   node "/ruta/al/clon/ai-infra-code/plugins/slas-core/bin/ai-infra.cjs" install-codex-agents
+   ```
+
+4. **Verifica el resultado.** Completa el perfil en `.claude/skills/project-profile/SKILL.md` y sincroniza el contexto. El modo nativo de Codex prepara el contexto compartido y los hooks de Git sin generar mirrors de Codex.
+
+   ```bash
+   node "/ruta/al/clon/ai-infra-code/plugins/slas-core/bin/ai-infra.cjs" sync-project
+   node "/ruta/al/clon/ai-infra-code/plugins/slas-core/bin/ai-infra.cjs" sync-project --check
+   codex plugin list --marketplace slas-ai-infra-code
+   git status --short --untracked-files=all
+   ```
+
+   Abre una sesión nueva con `codex` desde esa raíz. Usa `/plugins` para comprobar los plugins habilitados y `/hooks` para revisar y confiar en los hooks de `slas-core`. Para revisar un PR abierto de la rama de trabajo, autentica `gh` y ejecuta `$pr-review #42` dentro de Codex con el número real.
+
+La [guía de Codex](docs/CODEX.md) cubre las actualizaciones, la migración desde mirrors y la configuración de GitHub Actions.
+
+## Instalación paso a paso en Claude Code
 
 Hay dos instalaciones distintas:
 
@@ -112,8 +152,8 @@ La adopción es **mantenimiento del entorno de IA**: la rama **nace de `main`** 
    ```
 
    - `<PREFIJO>` es el código de tarea del proyecto: `TQ` (todoqueso), `FB` (focusbusiness), `EV` (evalia).
-   - Detecta el stack (`--stack` para forzarlo) y la rama de integración (`develop`, o `dev` si `develop` no existe; `--release` para forzarla).
-   - Crea `.claude/ai-infra.json`, activa los plugins en `.claude/settings.json`, copia las rules de trabajo a `.claude/rules/rules-infra/`, crea `.claude/skills/project-profile/` y `.claude/rules/business/`, y genera el espejo multi-IA y `.githooks/`.
+   - Para un proyecto nuevo, elige el stack en el menú de la terminal o pásalo con `--stack`. Las dependencias solo sirven para sugerir una opción. En CI o sin terminal interactiva, `--stack` es obligatorio si no hay uno declarado. La rama de integración se detecta aparte (`develop`, o `dev` si `develop` no existe; `--release` para indicarla).
+   - Crea `.claude/ai-infra.json`, declara los plugins del stack en `.claude/settings.json`, sincroniza las reglas compartidas y prepara el perfil, `AGENTS.md` y `.githooks/`.
 
 4. **Borrar las redundancias.** Lo que ahora viene de los plugins:
 
@@ -124,20 +164,20 @@ La adopción es **mantenimiento del entorno de IA**: la rama **nace de `main`** 
    | Agente fullstack / `laravel-api` / `react-frontend-agent` / `react-native-agent` | NEXO / ATLAS / IRIS / NOVA |
    | Skills de arquitectura, composición, buenas prácticas, UX/UI y `code-review-*` | Skills de `slas-laravel`, `slas-react`, `slas-inertia`, `slas-spa`, `slas-mobile` |
    | Copias a mano de skills de Boost (`laravel-best-practices`, `pest-testing`) | Laravel Boost |
-   | Espejo hecho a mano (`.agents/agents`, `.codex/agents`) | El espejo generado |
+   | Copias de agentes de SLAS en `.codex/agents` | Instalación personal de subagentes en Codex |
 
    Lo propio del proyecto (skills de dominio, agentes sin reemplazo, skills de Boost) se queda.
 
 5. **Completar el perfil** en `.claude/skills/project-profile/SKILL.md`: stack y versiones, estructura real, módulos de referencia, desviaciones y comandos de verificación.
 
-6. **Regenerar y verificar el espejo:**
+6. **Sincronizar y verificar el contexto compartido:**
 
    ```bash
-   node .ai-infra/bin/ai-infra.cjs mirror
+   node .ai-infra/bin/ai-infra.cjs sync-project
    ```
 
    ```bash
-   node .ai-infra/bin/ai-infra.cjs mirror --check
+   node .ai-infra/bin/ai-infra.cjs sync-project --check
    ```
 
    Si avisa que `AGENTS.md` supera 32 KiB (límite de Codex), pasa secciones de `CLAUDE.md` que solo aplican a ciertas rutas a `.claude/rules/business/<tema>.md` con `paths:`.
@@ -165,7 +205,7 @@ La adopción es **mantenimiento del entorno de IA**: la rama **nace de `main`** 
 /slas-core:sync
 ```
 
-Actualiza `.claude/rules/rules-infra/` y el espejo. Es un cambio de IA: rama desde `main` y PR a `main`.
+Actualiza `.claude/rules/rules-infra/` y el contexto compartido. Los plugins se actualizan en la instalación de cada persona. Es un cambio de IA: rama desde `main` y PR a `main`.
 
 ## Cómo usar cada agente
 
@@ -228,7 +268,7 @@ Argumentos opcionales: `backend` o `frontend` para acotar la capa, una ruta, `wo
 /slas-core:pr-review #42
 ```
 
-Corre solo en GitHub Actions y solo en los PR de una rama de tarea contra su rama de trabajo (p. ej. `task/FB-50` → `feature/FB-005` o un sprint). Los PR a `qa`, `develop` o `main` no se revisan: a `qa` se va a probar y a `develop`/`main` llega lo ya aprobado. Toma como contexto el comment de orientación (🎯 Objetivo · 🧩 Solución · 🧪 Cómo probar · 🚀 Cómo desplegar) y revisa lo que el review local no ve:
+Se puede invocar manualmente para obtener el reporte en el chat. En Codex usa `$pr-review #42`. El workflow de GitHub Actions también lo ejecuta y publica el reporte. Aplica a PR de una rama de tarea contra su rama de trabajo (p. ej. `task/FB-50` → `feature/FB-005` o un sprint). Los PR a `qa`, `develop` o `main` se omiten. Toma como contexto el comment de orientación (🎯 Objetivo · 🧩 Solución · 🧪 Cómo probar · 🚀 Cómo desplegar) y revisa lo que el review local no ve:
 
 - Que el diff cumpla el Objetivo, sin cambios no declarados.
 - Que 🚀 Cómo desplegar no omita migraciones, variables o config (si las omite, es 🔴).
@@ -248,12 +288,14 @@ Aplica el §0 completo de los packs, pero del resto solo reporta 🔴: las suger
 
 Las **vistas que renderiza el servidor** (PDF, correo, notificaciones: `resources/views/**`, `app/Mail`, `app/Notifications`) son backend, también en una API: se revisan con `lupa-laravel` → `server-views.md` según el motor de PDF del proyecto (mPDF, dompdf, Browsershot…). Un push que solo toca `specs/` o lockfiles no gasta una corrida: solo avanza el `sha` del comentario.
 
-No hay tope de tamaño: dentro de cada área, pasados 40 archivos o 1.500 líneas, LUPA lee el diff por lotes, y el reporte indica cuántos archivos cubrió. Quien publica es un paso del workflow, no el modelo. Si la corrida falla, el workflow deja el motivo en el resumen del job, guarda el log como artifact y deja un único aviso en el PR, que se oculta cuando una corrida termina bien.
+Dentro de cada área, pasados 40 archivos o 1.500 líneas, LUPA lee el diff por lotes, y el reporte indica cuántos archivos cubrió. Codex revisa en solo lectura. Un job separado publica el comentario. Si la corrida falla, el resumen enlaza con los logs del job, la respuesta de Codex se adjunta si existe y el workflow deja un único aviso en el PR.
 
 Para activarlo en un proyecto, copia [templates/github/lupa-pr-review.yml](templates/github/lupa-pr-review.yml) a `.github/workflows/` y crea dos secrets en el repo:
 
-- `CLAUDE_CODE_OAUTH_TOKEN`: la sesión de Claude (plan Pro o Max). Se genera con `claude setup-token`. El review consume los límites de uso del plan, no créditos de API.
-- `AI_INFRA_TOKEN`: token de solo lectura sobre este repo, porque es privado.
+- `OPENAI_API_KEY`: clave de un proyecto de la API de OpenAI con facturación habilitada. GitHub Actions la entrega a la acción oficial de Codex y el consumo se carga a ese proyecto de API.
+- `AI_INFRA_TOKEN`: token de solo lectura sobre este repo, porque es privado. Puedes conservar el mismo token.
+
+Si el proyecto ya tiene instalado el workflow anterior, reemplaza el YAML y guarda `OPENAI_API_KEY` en **Settings → Secrets and variables → Actions**. Prueba con un PR abierto desde el mismo repositorio hacia su rama de trabajo. El workflow usa las reglas de `main` de ai-infra-code por defecto. Puedes fijar otra revisión de confianza con la variable `LUPA_INFRA_REF`.
 
 ### THOT · textos de commit y de PR
 
@@ -305,7 +347,7 @@ Crea la rama `{tipo}/{PREFIJO-número}` desde la base correcta del flujo git y l
 | `/slas-core:commit` | THOT redacta el commit (inglés + español) |
 | `/slas-core:comment` | THOT redacta el comment del PR (Objetivo · Solución · Cómo probar · Cómo desplegar) |
 | `/slas-core:sync` | Sincroniza `.claude/rules/rules-infra/` con la versión de los plugins |
-| `/slas-core:mirror [--check]` | Regenera o verifica el espejo multi-IA |
+| `/slas-core:mirror [--check]` | Regenera o verifica el contexto y las salidas del modo heredado |
 
 Los PR y los merges los hace siempre una persona: los hooks bloquean `gh pr create/merge`, el push a ramas protegidas y el `--force`.
 
@@ -315,4 +357,6 @@ Los PR y los merges los hace siempre una persona: los hooks bloquean `gh pr crea
 - Antes de subir: `claude plugin validate .` (marketplace) y `claude plugin validate plugins/<plugin>`.
 - Al cambiar rules, sube la versión del plugin en su `plugin.json` y en la cabecera `rules-infra vX.Y.Z` de cada rule; los proyectos la reciben con `/slas-core:sync`.
 - Cambios en el CLI: `node --check plugins/slas-core/bin/ai-infra.cjs` y un smoke test en un repo temporal (init, dos `mirror`, `mirror --check`, commit).
+- Si cambian los plugins o el CLI, actualiza el catálogo de Codex con `node plugins/slas-core/bin/ai-infra.cjs build-codex`, compruébalo con `build-codex --check` e incluye los archivos generados en el mismo cambio.
+- Ejecuta `node --test tests/native-distribution.test.cjs` para cruzar ambos catálogos contra los cuatro stacks y verificar la migración.
 - Registra los cambios en [CHANGELOG.md](CHANGELOG.md).

@@ -1,6 +1,6 @@
 ---
 name: mirror
-description: Regenera o verifica el espejo multi-IA del proyecto — convierte CLAUDE.md, rules, skills y agentes de Claude Code a los formatos de Codex, Kiro, Grok, Cursor, Copilot, Factory, Gemini y Amp.
+description: Regenera o verifica el contexto compartido y los espejos heredados para Kiro, Grok, Cursor, Copilot, Factory, Gemini y Amp.
 disable-model-invocation: true
 argument-hint: "[--check]"
 ---
@@ -20,10 +20,12 @@ Si `ai-infra` no está en el PATH, usa `node .ai-infra/bin/ai-infra.cjs`.
 | `CLAUDE.md` + rules sin `paths` | Bloque `ai-infra` en `AGENTS.md` (respeta el bloque de Laravel Boost) y `GEMINI.md` |
 | Rules con `paths` | `.ai-infra/rules/` + índice en `AGENTS.md` · `.kiro/steering/` · `.cursor/rules/*.mdc` · `.github/instructions/` |
 | Skills de plugins y del proyecto | `.agents/skills/` · `.kiro/skills/` · `.grok/skills/` |
-| Agentes | `.codex/agents/*.toml` · `.kiro/agents/` · `.factory/droids/` · `.github/agents/` · `.gemini/agents/` · `.cursor/agents/` · `.grok/agents/` |
-| Guardias | `.codex/hooks.json` · `.factory/hooks.json` · `.githooks/` |
+| Agentes | `.kiro/agents/` · `.factory/droids/` · `.github/agents/` · `.gemini/agents/` · `.cursor/agents/` · `.grok/agents/` |
+| Guardias | `.factory/hooks.json` · `.githooks/` |
 
 Las IAs objetivo salen de `.claude/ai-infra.json → mirror.targets` (o de `boost.json → agents`).
+
+Para Codex, instala los plugins desde el marketplace y los subagentes en el perfil personal. El generador ignora `Codex` como destino heredado. Las skills compartidas en `.agents/skills/` siguen reservadas a los demás destinos que usan esa ruta.
 
 ## Reglas
 

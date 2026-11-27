@@ -1,0 +1,51 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.argv.splice(1, 0, require('node:path').join(process.env.PLUGIN_ROOT, 'bin', 'ai-infra.cjs')); require(process.argv[1])\" codex-session-start",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.argv.splice(1, 0, require('node:path').join(process.env.PLUGIN_ROOT, 'bin', 'ai-infra.cjs')); require(process.argv[1])\" codex-guard",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.argv.splice(1, 0, require('node:path').join(process.env.PLUGIN_ROOT, 'bin', 'ai-infra.cjs')); require(process.argv[1])\" codex-post-edit",
+            "timeout": 90
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "^(nexo|atlas|iris|nova)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"process.argv.splice(1, 0, require('node:path').join(process.env.PLUGIN_ROOT, 'bin', 'ai-infra.cjs')); require(process.argv[1])\" codex-quality-gate",
+            "timeout": 360
+          }
+        ]
+      }
+    ]
+  }
+}

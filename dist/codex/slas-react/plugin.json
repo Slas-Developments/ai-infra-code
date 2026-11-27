@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "slas-react",
+  "version": "0.1.0",
+  "description": "React web compartido: composición, buenas prácticas y renderizado, UX/UI web y review base"
+}

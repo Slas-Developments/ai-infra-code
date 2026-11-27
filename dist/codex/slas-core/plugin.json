@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "slas-core",
+  "version": "0.2.0",
+  "description": "Núcleo transversal: LUPA (review), THOT (commits y comments), HERMES (ramas), flujo git, hooks de seguridad y espejo multi-IA",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 ---
 name: init
-description: Prepara un proyecto para trabajar con ai-infra-code — crea .claude/ai-infra.json, activa los plugins del stack, sincroniza las rules de trabajo, genera el project-profile, activa los git hooks y el espejo multi-IA.
+description: Prepara el contexto compartido de un proyecto SLAS, declara su stack, sincroniza reglas, crea el perfil y prepara los git hooks. Puede declarar los plugins nativos de Claude Code.
 disable-model-invocation: true
 argument-hint: "<PREFIJO-de-tarea> [--stack monolith-inertia|laravel-api|react-spa|react-native] [--ref develop]"
 ---
@@ -12,24 +12,25 @@ Argumentos: `$ARGUMENTS`
 ## 1. Ejecutar el inicializador
 
 ```bash
-ai-infra init --prefix <PREFIJO> [--stack <stack>] [--ref <rama-del-marketplace>]
+ai-infra init --claude --prefix <PREFIJO> [--stack <stack>] [--ref <rama-del-marketplace>]
 ```
 
 Si el comando `ai-infra` no está en el PATH, usa `node .ai-infra/bin/ai-infra.cjs` o la ruta del plugin.
 
 - Sin `--prefix` y sin `.claude/ai-infra.json` previo, pregunta el prefijo de tarea del proyecto (p. ej. `FB`, `TQ`).
-- El stack se detecta solo (`composer.json` / `package.json`); confírmalo con la persona si hay duda.
+- Si ya existe un stack en `.claude/ai-infra.json`, reutilízalo salvo que la persona solicite cambiarlo explícitamente.
+- Si falta el stack, pide a la persona que elija entre `monolith-inertia` (Laravel + Inertia + React), `laravel-api`, `react-spa` y `react-native`. Puedes sugerir uno a partir de `composer.json` o `package.json`. Ejecuta el CLI con `--stack <stack>` una vez confirmado. En una terminal interactiva, la persona también puede elegir directamente en el menú de `init`.
 
 El comando crea o actualiza:
 
 | Archivo | Contenido |
 |---|---|
-| `.claude/ai-infra.json` | Stack, GitHub, prefijo de tarea, flujo git, objetivos del espejo |
+| `.claude/ai-infra.json` | Stack, GitHub, prefijo de tarea, flujo git y distribución nativa |
 | `.claude/settings.json` | Marketplace `slas-ai-infra-code` y plugins del stack |
 | `.claude/rules/rules-infra/` | Rules de trabajo sincronizadas |
 | `.claude/rules/business/README.md` | Guía para las reglas de negocio |
 | `.claude/skills/project-profile/SKILL.md` | Plantilla del perfil (si no existía) |
-| Espejo multi-IA | `AGENTS.md`, `.agents/skills`, `.codex/`, `.kiro/`, … |
+| `AGENTS.md` | Índice compacto del contexto y las reglas compartidas del proyecto |
 | `.githooks/` + `core.hooksPath` | pre-push y pre-commit universales |
 
 ## 2. Completar el project-profile
@@ -52,9 +53,8 @@ Analiza el proyecto y rellena `.claude/skills/project-profile/SKILL.md` (no deje
 ## 4. Regenerar y verificar
 
 ```bash
-ai-infra sync
-ai-infra mirror
-ai-infra mirror --check
+ai-infra sync-project
+ai-infra sync-project --check
 ```
 
 Informa qué se creó, qué se eliminó y qué queda pendiente de decidir por la persona.
