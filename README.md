@@ -42,39 +42,37 @@ React SPA y React Native son stacks de cliente. Sus plugins de consumo de API se
 
 Necesitas Codex CLI, Node ≥ 18, Git y acceso de lectura al repo privado. Cada persona instala los plugins en su perfil. El equipo prepara el stack una vez por proyecto.
 
-1. **Registra el catálogo y clona la infraestructura.** Si usas GitHub CLI para autenticar Git, ejecuta primero `gh auth login` y `gh auth setup-git`. Puedes reutilizar un clon existente de la misma revisión del catálogo.
+1. **Registra el catálogo e instala el núcleo.** Si usas GitHub CLI para autenticar Git, ejecuta primero `gh auth login` y `gh auth setup-git`. Codex descarga y mantiene la copia del marketplace.
 
    ```bash
    codex plugin marketplace add Slas-Developments/ai-infra-code --ref main
-   git clone https://github.com/Slas-Developments/ai-infra-code.git
-   ```
-
-2. **Prepara el proyecto.** Desde la raíz del repo consumidor, usa el CLI de ese clon. Cambia la ruta de ejemplo y `FB` por los valores del proyecto. El menú permite elegir el stack o puedes indicarlo con `--stack`. Si ya existe un stack declarado, el CLI lo reutiliza.
-
-   ```bash
-   node "/ruta/al/clon/ai-infra-code/plugins/slas-core/bin/ai-infra.cjs" init --codex --prefix FB
-   ```
-
-3. **Instala los plugins que indicó el CLI.** Para API Laravel, por ejemplo, instala `slas-core` y `slas-laravel`. Para los demás stacks, usa la tabla anterior. El paso de subagentes se ejecuta una vez por persona.
-
-   ```bash
    codex plugin add slas-core@slas-ai-infra-code
+   ```
+
+2. **Prepara el proyecto.** Abre una sesión nueva de Codex en la raíz del repo consumidor y envía la skill siguiente. Sustituye `FB` por el prefijo del proyecto. La skill te pide elegir el stack si el proyecto aún no tiene uno y usa la copia del marketplace para preparar el proyecto y los subagentes personales.
+
+   ```text
+   $init FB
+   ```
+
+3. **Instala el resto de plugins del stack.** Desde `/plugins` en Codex o con `codex plugin add` en la terminal. Para API Laravel, por ejemplo, agrega `slas-laravel` al núcleo. Para los demás stacks, usa la tabla anterior.
+
+   ```bash
    codex plugin add slas-laravel@slas-ai-infra-code
-   node "/ruta/al/clon/ai-infra-code/plugins/slas-core/bin/ai-infra.cjs" install-codex-agents
    ```
 
 4. **Verifica el resultado.** Completa el perfil en `.claude/skills/project-profile/SKILL.md` y sincroniza el contexto. El modo nativo de Codex prepara el contexto compartido y los hooks de Git sin generar mirrors de Codex.
 
    ```bash
-   node "/ruta/al/clon/ai-infra-code/plugins/slas-core/bin/ai-infra.cjs" sync-project
-   node "/ruta/al/clon/ai-infra-code/plugins/slas-core/bin/ai-infra.cjs" sync-project --check
+   node .ai-infra/bin/ai-infra.cjs sync-project
+   node .ai-infra/bin/ai-infra.cjs sync-project --check
    codex plugin list --marketplace slas-ai-infra-code
    git status --short --untracked-files=all
    ```
 
    Abre una sesión nueva con `codex` desde esa raíz. Usa `/plugins` para comprobar los plugins habilitados y `/hooks` para revisar y confiar en los hooks de `slas-core`. Para revisar un PR abierto de la rama de trabajo, autentica `gh` y ejecuta `$pr-review #42` dentro de Codex con el número real.
 
-La [guía de Codex](docs/CODEX.md) cubre las actualizaciones, la migración desde mirrors y la configuración de GitHub Actions.
+La [guía de Codex](docs/CODEX.md) cubre la instalación directa desde terminal, las actualizaciones y GitHub Actions.
 
 ## Instalación paso a paso en Claude Code
 

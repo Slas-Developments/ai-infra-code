@@ -5,7 +5,8 @@ description: "Prepara el contexto compartido de un proyecto SLAS, declara su sta
 
 <!-- generado por ai-infra-code v0.2.0 desde slas-core:init — no editar -->
 
-Desde la raíz del proyecto usa el CLI de un clon del catálogo. Cada persona instala en Codex los plugins del stack y ejecuta install-codex-agents para sus agentes personales.
+Desde la raíz del proyecto, ejecuta `codex plugin marketplace list --json`. Usa el campo `root` de la entrada registrada `slas-ai-infra-code` y ejecuta `node "<root>/plugins/slas-core/bin/ai-infra.cjs"` con los argumentos de abajo. Si el catálogo no está registrado, pide a la persona registrarlo primero. Reutiliza la copia que administra Codex.
+Para completar la instalación personal, ejecuta `install-codex-agents` con ese mismo CLI. Indica los plugins nativos correspondientes al stack para que la persona los instale desde `/plugins` o `codex plugin add`.
 
 # Inicializar ai-infra-code en este proyecto
 

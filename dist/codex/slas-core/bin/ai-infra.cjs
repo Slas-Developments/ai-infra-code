@@ -131,18 +131,33 @@ function loadProject(root) {
   return { root, config, settings, boost, plugins };
 }
 
-function findInfraRoot(project) {
+function findInfraRoot(project, preferCodex = process.argv[2]?.startsWith('codex-') ||
+  (project?.config?.distribution === 'native' && !project.settings?.extraKnownMarketplaces?.[MARKETPLACE])) {
   const candidates = [
     process.env.AI_INFRA_ROOT,
     project && project.config && project.config.infraRoot,
   ];
   let dir = __dirname;
   for (let i = 0; i < 6; i++) { candidates.push(dir); dir = path.dirname(dir); }
-  candidates.push(path.join(os.homedir(), '.claude', 'plugins', 'marketplaces', MARKETPLACE));
+  const valid = (root) => root && exists(path.join(root, '.claude-plugin', 'marketplace.json')) && exists(path.join(root, 'plugins', 'slas-core'));
   for (const c of candidates) {
-    if (c && exists(path.join(c, '.claude-plugin', 'marketplace.json')) && exists(path.join(c, 'plugins', 'slas-core'))) return c;
+    if (valid(c)) return c;
   }
-  return null;
+
+  const claude = path.join(os.homedir(), '.claude', 'plugins', 'marketplaces', MARKETPLACE);
+  if (!preferCodex && valid(claude)) return claude;
+  const codex = configuredCodexMarketplace();
+  return [codex, claude].find(valid) || null;
+}
+
+function configuredCodexMarketplace() {
+  const result = spawnSync('codex', ['plugin', 'marketplace', 'list', '--json'], {
+    cwd: os.homedir(), encoding: 'utf8', timeout: 10000, windowsHide: true,
+  });
+  if (result.status !== 0) return null;
+  const catalog = safeParse(result.stdout)?.marketplaces?.find((entry) =>
+    entry.name === MARKETPLACE && typeof entry.root === 'string' && path.isAbsolute(entry.root));
+  return catalog?.root || null;
 }
 
 function infraVersion(infraRoot) {
@@ -934,7 +949,11 @@ function cmdBuildCodex(args) {
         if (data.name === 'init' && core) {
           adapted = adapted.replace('ai-infra init --claude', 'ai-infra init --codex')
             .split('\n').filter((line) => !line.startsWith('| `.claude/settings.json`')).join('\n');
-          lines.push('Desde la raíz del proyecto usa el CLI de un clon del catálogo. Cada persona instala en Codex los plugins del stack y ejecuta install-codex-agents para sus agentes personales.', '');
+          lines.push(
+            'Desde la raíz del proyecto, ejecuta `codex plugin marketplace list --json`. Usa el campo `root` de la entrada registrada `slas-ai-infra-code` y ejecuta `node "<root>/plugins/slas-core/bin/ai-infra.cjs"` con los argumentos de abajo. Si el catálogo no está registrado, pide a la persona registrarlo primero. Reutiliza la copia que administra Codex.',
+            'Para completar la instalación personal, ejecuta `install-codex-agents` con ese mismo CLI. Indica los plugins nativos correspondientes al stack para que la persona los instale desde `/plugins` o `codex plugin add`.',
+            '',
+          );
         }
         content = lines.join('\n') + '\n' + adapted;
       }
@@ -990,9 +1009,9 @@ function cmdBuildCodex(args) {
 
 function cmdInstallCodexAgents(args) {
   if (args.dir === true) return fail('--dir requiere una ruta.');
-  const root = path.resolve(__dirname, '../../..');
-  const catalog = readJson(path.join(root, '.agents', 'plugins', 'marketplace.json'));
-  if (!catalog) return fail('Ejecuta install-codex-agents con el CLI del catálogo de SLAS.');
+  const root = findInfraRoot(null, true);
+  const catalog = root && readJson(path.join(root, '.agents', 'plugins', 'marketplace.json'));
+  if (!catalog) return fail('Registra el marketplace de SLAS en Codex y vuelve a ejecutar install-codex-agents.');
   const destination = args.dir
     ? path.resolve(args.dir)
     : path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'agents');
@@ -1014,7 +1033,7 @@ function cmdInstallCodexAgents(args) {
     }
   }
   const missing = [...CORE_AGENTS, ...Object.values(STACKS).map(({ agent }) => agent)].filter((agent) => !available.has(agent));
-  if (missing.length) return fail('Faltan agentes en los paquetes Codex: ' + missing.join(', ') + '. Usa un clon completo del catálogo.');
+  if (missing.length) return fail('Faltan agentes en los paquetes Codex: ' + missing.join(', ') + '. Actualiza el catálogo con codex plugin marketplace upgrade.');
   if (args.check && updates.length) return fail('Agentes Codex pendientes de instalar o actualizar: ' + updates.map(([file]) => file).join(', '));
   for (const [target, content] of updates) writeText(target, content);
   console.log('Agentes Codex: ' + updates.length + ' archivo(s) instalado(s) o actualizado(s) en ' + destination);

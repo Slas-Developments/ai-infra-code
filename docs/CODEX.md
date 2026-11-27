@@ -8,21 +8,17 @@ Registra el catálogo con una identidad de Git que tenga acceso.
 
 ```bash
 codex plugin marketplace add Slas-Developments/ai-infra-code --ref main
+codex plugin add slas-core@slas-ai-infra-code
 codex plugin list --marketplace slas-ai-infra-code --available
 ```
 
-Para probar cambios de una copia local antes de publicarlos, registra la ruta del clon en lugar de GitHub. La instalación de plugins es personal. El stack se elige una vez desde la raíz del proyecto. Primero prepara el proyecto según la sección siguiente. Después instala solo los plugins que indica su stack. Para API Laravel, por ejemplo:
+Codex descarga y mantiene la copia del catálogo. La instalación de plugins es personal. Primero prepara el proyecto según la sección siguiente y después instala los plugins complementarios de su stack. Para API Laravel, por ejemplo:
 
 ```bash
-codex plugin add slas-core@slas-ai-infra-code
 codex plugin add slas-laravel@slas-ai-infra-code
 ```
 
-Cada persona instala los siete subagentes desde un clon del catálogo en la misma revisión que su instalación. Este comando los copia a `~/.codex/agents/` o a `$CODEX_HOME/agents/` si está configurado. Si encuentra un agente personal con el mismo nombre, se detiene antes de sobrescribirlo.
-
-```bash
-node <ruta-al-clon>/plugins/slas-core/bin/ai-infra.cjs install-codex-agents
-```
+La skill `$init` también instala los siete subagentes en el perfil personal. Si existe un agente personal con el mismo nombre, el CLI lo conserva y avisa.
 
 | Stack | ID | Plugins a instalar | Desarrollo |
 |---|---|---|---|
@@ -35,16 +31,23 @@ LUPA, THOT y HERMES vienen de `slas-core` y aplican a los cuatro stacks. Puedes 
 
 ## Preparar cada proyecto
 
-Desde la raíz del proyecto consumidor, ejecuta el CLI de un clon del marketplace.
+Abre una sesión nueva de Codex desde la raíz del proyecto y envía `$init FB`, usando el prefijo real del proyecto. La skill usa el CLI de la copia administrada por Codex y te pide elegir el stack si falta. Si el stack ya existe en `.claude/ai-infra.json`, lo reutiliza.
 
-```bash
-node <ruta-al-clon>/plugins/slas-core/bin/ai-infra.cjs init --codex --prefix FB
-node <ruta-al-clon>/plugins/slas-core/bin/ai-infra.cjs sync-project --check
+Si prefieres ejecutar los comandos directamente, este ejemplo de PowerShell localiza la misma copia:
+
+```powershell
+$slasCatalog = (codex plugin marketplace list --json | ConvertFrom-Json).marketplaces |
+  Where-Object { $_.name -eq 'slas-ai-infra-code' } |
+  Select-Object -First 1
+if (-not $slasCatalog) { throw 'Registra el marketplace de SLAS primero.' }
+$slasCli = Join-Path $slasCatalog.root 'plugins/slas-core/bin/ai-infra.cjs'
+node "$slasCli" init --codex --prefix FB
+node "$slasCli" install-codex-agents
 ```
 
-Si aún no hay stack declarado, el CLI muestra un menú en una terminal interactiva. Las dependencias solo sirven para sugerir una opción. En CI o sin terminal, indica `--stack <stack>`. Si el proyecto ya tiene un stack guardado, se reutiliza sin preguntar. Si existe `.claude/ai-infra.json`, puedes omitir `--prefix`.
+El CLI muestra el menú en terminal interactiva si falta el stack. Las dependencias solo sugieren una opción. En CI o sin terminal, indica `--stack <stack>`.
 
-Completa `.claude/skills/project-profile/SKILL.md` y ejecuta `sync-project` con el CLI del clon. Si usas el CLI copiado al proyecto, define `AI_INFRA_ROOT` con la ruta al clon cuando el CLI no pueda localizar el catálogo fuente. El pre-commit verifica el contexto generado con su lock local.
+Completa `.claude/skills/project-profile/SKILL.md` y ejecuta `node .ai-infra/bin/ai-infra.cjs sync-project`. El CLI del proyecto localiza el catálogo registrado. El pre-commit verifica el contexto generado con su lock local.
 
 `init --codex` prepara un `AGENTS.md` compacto, un solo conjunto de reglas compartidas, el perfil y los git hooks. Las skills y hooks de Codex vienen del catálogo y sus subagentes se instalan en el perfil personal. Puedes declarar el catálogo de Claude Code en el mismo proyecto con `init --claude --codex`.
 
@@ -78,10 +81,10 @@ LUPA y THOT llevan instrucciones de solo lectura. HERMES limita sus escrituras a
 
 ```bash
 codex plugin marketplace upgrade slas-ai-infra-code
-node <ruta-al-clon>/plugins/slas-core/bin/ai-infra.cjs install-codex-agents
-node <ruta-al-clon>/plugins/slas-core/bin/ai-infra.cjs sync-project
+node .ai-infra/bin/ai-infra.cjs sync-project
+node .ai-infra/bin/ai-infra.cjs install-codex-agents
 ```
 
-Actualiza el clon a la revisión del catálogo antes de reinstalar los agentes e inicia una sesión nueva. Para mantener el catálogo, edita los archivos fuente de `plugins/` y genera Codex con `node plugins/slas-core/bin/ai-infra.cjs build-codex`. El mismo comando con `--check` verifica los stacks, el catálogo fuente de Claude Code y los artefactos de Codex.
+Inicia una sesión nueva tras actualizar. Para mantener el catálogo, edita los archivos fuente de `plugins/` y genera Codex con `node plugins/slas-core/bin/ai-infra.cjs build-codex`. El mismo comando con `--check` verifica los stacks, el catálogo fuente de Claude Code y los artefactos de Codex.
 
 [Documentación oficial de plugins](https://developers.openai.com/codex/plugins/build) · [Agentes personalizados](https://developers.openai.com/codex/subagents) · [Hooks](https://learn.chatgpt.com/docs/hooks)
