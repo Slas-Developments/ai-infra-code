@@ -2,7 +2,7 @@
 
 El catálogo de SLAS vive en `.agents/plugins/marketplace.json`. Los seis paquetes se generan en `dist/codex/` desde `plugins/`, que conserva el catálogo y los archivos de Claude Code. Para instalar y ejecutar en local necesitas Codex CLI o Codex de escritorio, Node ≥ 18, Git y acceso al repositorio privado. Para las operaciones de PR de LUPA necesitas también `gh` autenticado en el repositorio del proyecto.
 
-## Instalar
+## 1. Registrar el catálogo e instalar el núcleo
 
 Registra el catálogo con una identidad de Git que tenga acceso.
 
@@ -12,28 +12,50 @@ codex plugin add slas-core@slas-ai-infra-code
 codex plugin list --marketplace slas-ai-infra-code --available
 ```
 
-Codex descarga y mantiene la copia del catálogo. La instalación de plugins es personal. Primero prepara el proyecto según la sección siguiente y después instala los plugins complementarios de su stack. Para API Laravel, por ejemplo:
+Codex descarga y mantiene la copia del catálogo. `slas-core` incluye la skill `$init`, que prepara el proyecto y los subagentes personales.
+
+## 2. Elegir el stack en el proyecto
+
+Abre una sesión nueva de Codex desde la raíz del proyecto. Envía este mensaje dentro de Codex, usando el prefijo real:
+
+```text
+$init FB
+```
+
+La skill te pide elegir el stack si falta. Si ya está guardado en `.claude/ai-infra.json`, lo reutiliza. También instala los siete subagentes en el perfil personal. Si existe un agente propio con el mismo nombre, el CLI lo conserva y avisa.
+
+## 3. Instalar los plugins del stack confirmado
+
+Instala los plugins que indique `$init`. Por ejemplo, después de confirmar **API Laravel**, agrega `slas-laravel` al núcleo:
 
 ```bash
 codex plugin add slas-laravel@slas-ai-infra-code
 ```
 
-La skill `$init` también instala los siete subagentes en el perfil personal. Si existe un agente personal con el mismo nombre, el CLI lo conserva y avisa.
-
-| Stack | ID | Plugins a instalar | Desarrollo |
+| Stack | ID | Plugins, incluido el núcleo | Desarrollo |
 |---|---|---|---|
 | Monolito Laravel + Inertia + React | `monolith-inertia` | `slas-core`, `slas-laravel`, `slas-react`, `slas-inertia` | NEXO |
 | API Laravel | `laravel-api` | `slas-core`, `slas-laravel` | ATLAS |
 | Frontend React SPA | `react-spa` | `slas-core`, `slas-react`, `slas-spa` | IRIS |
 | Móvil React Native + Expo | `react-native` | `slas-core`, `slas-mobile` | NOVA |
 
-LUPA, THOT y HERMES vienen de `slas-core` y aplican a los cuatro stacks. Puedes instalar los seis paquetes desde el mismo catálogo. SPA y móvil tienen una skill `api-consumer` idéntica en origen. Si instalas ambos paquetes, elige la del stack correspondiente.
+Si ya instalaste `slas-laravel` antes de llegar aquí, puedes conservarlo para cualquiera de los dos stacks Laravel. Completa el paso 2 para guardar el stack. LUPA, THOT y HERMES vienen de `slas-core` y aplican a los cuatro stacks. SPA y móvil incluyen la misma skill `api-consumer`; si tienes ambos paquetes, usa la del stack del proyecto.
 
-## Preparar cada proyecto
+## 4. Verificar en Codex CLI
 
-Abre una sesión nueva de Codex desde la raíz del proyecto y envía `$init FB`, usando el prefijo real del proyecto. La skill usa el CLI de la copia administrada por Codex y te pide elegir el stack si falta. Si el stack ya existe en `.claude/ai-infra.json`, lo reutiliza.
+Completa `.claude/skills/project-profile/SKILL.md` y ejecuta `node .ai-infra/bin/ai-infra.cjs sync-project`. El CLI del proyecto localiza el catálogo registrado. El pre-commit verifica el contexto generado con su lock local.
 
-Si prefieres ejecutar los comandos directamente, este ejemplo de PowerShell localiza la misma copia:
+`init --codex` prepara un `AGENTS.md` compacto, un solo conjunto de reglas compartidas, el perfil y los git hooks. Las skills y hooks de Codex vienen del catálogo y sus subagentes se instalan en el perfil personal. Puedes declarar el catálogo de Claude Code en el mismo proyecto con `init --claude --codex`.
+
+Al migrar un proyecto, revisa el diff. El CLI retira las salidas obsoletas que constan en el lock y conservan su contenido generado. Preserva los archivos locales o modificados. Los mirrors restantes corresponden a otros entornos. Codex usa el marketplace nativo incluso si una configuración antigua todavía enumera `codex` en `mirror.targets`.
+
+1. Ejecuta `codex plugin list --marketplace slas-ai-infra-code` y compara los instalados con el stack indicado en `AGENTS.md`.
+2. Abre una sesión nueva con `codex` desde la raíz. Usa `/plugins` para revisar los plugins habilitados, el selector de skills para comprobar `$review` y `/hooks` para revisar y confiar en los hooks de `slas-core`. Si tu perfil ya tiene plugins SLAS para otros proyectos, comprueba cuáles están habilitados en esta sesión.
+3. Ejecuta `sync-project --check` y `git status --short --untracked-files=all`. En modo nativo, el CLI prepara el contexto y los hooks de Git. Las salidas heredadas como `.codex/agents/`, `.codex/hooks.json` y `.agents/skills/` no se generan.
+
+## Alternativa al paso 2 desde PowerShell
+
+Tras registrar el catálogo, estos comandos ejecutan la preparación directamente desde la raíz del proyecto:
 
 ```powershell
 $slasCatalog = (codex plugin marketplace list --json | ConvertFrom-Json).marketplaces |
@@ -45,19 +67,7 @@ node "$slasCli" init --codex --prefix FB
 node "$slasCli" install-codex-agents
 ```
 
-El CLI muestra el menú en terminal interactiva si falta el stack. Las dependencias solo sugieren una opción. En CI o sin terminal, indica `--stack <stack>`.
-
-Completa `.claude/skills/project-profile/SKILL.md` y ejecuta `node .ai-infra/bin/ai-infra.cjs sync-project`. El CLI del proyecto localiza el catálogo registrado. El pre-commit verifica el contexto generado con su lock local.
-
-`init --codex` prepara un `AGENTS.md` compacto, un solo conjunto de reglas compartidas, el perfil y los git hooks. Las skills y hooks de Codex vienen del catálogo y sus subagentes se instalan en el perfil personal. Puedes declarar el catálogo de Claude Code en el mismo proyecto con `init --claude --codex`.
-
-Al migrar un proyecto, revisa el diff. El CLI retira las salidas obsoletas que constan en el lock y conservan su contenido generado. Preserva los archivos locales o modificados. Los mirrors restantes corresponden a otros entornos. Codex usa el marketplace nativo incluso si una configuración antigua todavía enumera `codex` en `mirror.targets`.
-
-## Verificar en Codex CLI
-
-1. Ejecuta `codex plugin list --marketplace slas-ai-infra-code` y compara los instalados con el stack indicado en `AGENTS.md`.
-2. Abre una sesión nueva con `codex` desde la raíz. Usa `/plugins` para revisar los plugins habilitados, el selector de skills para comprobar `$review` y `/hooks` para revisar y confiar en los hooks de `slas-core`. Si tu perfil ya tiene plugins SLAS para otros proyectos, comprueba cuáles están habilitados en esta sesión.
-3. Ejecuta `sync-project --check` y `git status --short --untracked-files=all`. En modo nativo, el CLI prepara el contexto y los hooks de Git. Las salidas heredadas como `.codex/agents/`, `.codex/hooks.json` y `.agents/skills/` no se generan.
+El CLI muestra el menú en una terminal interactiva si falta el stack. En CI o sin terminal, indica `--stack <stack>`. Una vez confirmado, continúa con el paso 3.
 
 ## Revisar un PR abierto
 
