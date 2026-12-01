@@ -25,7 +25,7 @@
     ],
     "SubagentStop": [
       {
-        "matcher": "^slas-(inertia:nexo|laravel:atlas|spa:iris|mobile:nova)$",
+        "matcher": "^slas-(inertia:nexo|laravel:atlas|fastapi:pyra|spa:iris|mobile:nova)$",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/ai-infra.cjs\" quality-gate", "timeout": 360 }
         ]

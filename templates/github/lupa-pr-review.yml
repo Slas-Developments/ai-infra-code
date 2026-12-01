@@ -107,7 +107,7 @@ jobs:
           set -euo pipefail
           stack=$(jq -r '.stack // empty' .claude/ai-infra.json 2>/dev/null || true)
           case "$stack" in
-            laravel-api|monolith-inertia|react-spa|react-native) ;;
+            laravel-api|fastapi-api|monolith-inertia|react-spa|react-native) ;;
             *) echo "::error::.claude/ai-infra.json no declara un stack válido (${stack:-vacío}). LUPA no adivina el stack: corre /slas-core:init o completa el archivo."; exit 1 ;;
           esac
 
@@ -133,7 +133,7 @@ jobs:
           echo "$delta_from" > "$DIR/delta-from.txt"
 
           # Clasificación según el stack.
-          #   laravel-api                → todo backend.
+          #   laravel-api / fastapi-api  → todo backend.
           #   react-spa / react-native   → todo frontend.
           #   monolith-inertia           → frontend: resources/js|ts|css…, JS/TS/estilos,
           #                                package.json y configs de Vite/TS/Tailwind, y la
@@ -151,7 +151,7 @@ jobs:
                          path ~ /(^|\/)(composer\.lock|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/)
               views = 0
               if (stack == "react-spa" || stack == "react-native") area = "frontend"
-              else if (stack == "laravel-api") area = "backend"
+              else if (stack == "laravel-api" || stack == "fastapi-api") area = "backend"
               else if (path == "resources/views/app.blade.php" ||
                        path ~ /^resources\/(js|ts|css|sass|scss)\// ||
                        (path !~ /^resources\/views\// &&
@@ -159,7 +159,7 @@ jobs:
                          path ~ /(^|\/)(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|tsconfig[^\/]*\.json|(vite|tailwind|postcss|eslint)\.config\.[cm]?[jt]s)$/)))
                 area = "frontend"
               else area = "backend"
-              if (area == "backend" && stack != "react-spa" && stack != "react-native" &&
+              if ((stack == "laravel-api" || stack == "monolith-inertia") && area == "backend" &&
                   (path ~ /^resources\/views\// || path ~ /^app\/(Mail|Notifications)\// ||
                    (path ~ /^app\// && tolower(path) ~ /pdf/)))
                 views = 1

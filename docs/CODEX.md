@@ -22,7 +22,7 @@ Abre una sesión nueva de Codex desde la raíz del proyecto. Envía este mensaje
 $init FB
 ```
 
-La skill te pide elegir el stack si falta. Si ya está guardado en `.claude/ai-infra.json`, lo reutiliza. También instala los siete subagentes en el perfil personal. Si existe un agente propio con el mismo nombre, el CLI lo conserva y avisa.
+La skill te pide elegir el stack si falta. Si ya está guardado en `.claude/ai-infra.json`, lo reutiliza. También instala los subagentes en el perfil personal. Si existe un agente propio con el mismo nombre, el CLI lo conserva y avisa.
 
 ## 3. Instalar los plugins del stack confirmado
 
@@ -38,8 +38,11 @@ codex plugin add slas-laravel@slas-ai-infra-code
 | API Laravel | `laravel-api` | `slas-core`, `slas-laravel` | ATLAS |
 | Frontend React SPA | `react-spa` | `slas-core`, `slas-react`, `slas-spa` | IRIS |
 | Móvil React Native + Expo | `react-native` | `slas-core`, `slas-mobile` | NOVA |
+| API FastAPI | `fastapi-api` | `slas-core`, `slas-fastapi` | PYRA |
 
-Si ya instalaste `slas-laravel` antes de llegar aquí, puedes conservarlo para cualquiera de los dos stacks Laravel. Completa el paso 2 para guardar el stack. LUPA, THOT y HERMES vienen de `slas-core` y aplican a los cuatro stacks. SPA y móvil incluyen la misma skill `api-consumer`; si tienes ambos paquetes, usa la del stack del proyecto.
+Si ya instalaste `slas-laravel` antes de llegar aquí, puedes conservarlo para cualquiera de los dos stacks Laravel. Completa el paso 2 para guardar el stack. LUPA, THOT y HERMES vienen de `slas-core` y aplican a todos los stacks. SPA y móvil incluyen la misma skill `api-consumer`. Si tienes ambos paquetes, usa la del stack del proyecto.
+
+Para FastAPI, instala `slas-fastapi` con `codex plugin add slas-fastapi@slas-ai-infra-code` y pide «Usa PYRA para implementar el endpoint con tests». LUPA carga `lupa-fastapi` al revisar un proyecto declarado como `fastapi-api`.
 
 ## 4. Verificar en Codex CLI
 

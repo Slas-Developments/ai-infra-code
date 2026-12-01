@@ -29,6 +29,18 @@
       "category": "Developer Tools"
     },
     {
+      "name": "slas-fastapi",
+      "source": {
+        "source": "local",
+        "path": "./dist/codex/slas-fastapi"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    },
+    {
       "name": "slas-react",
       "source": {
         "source": "local",

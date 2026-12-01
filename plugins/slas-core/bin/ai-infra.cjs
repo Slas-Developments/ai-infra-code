@@ -537,6 +537,11 @@ function detectStack(root) {
   const req = composer ? { ...composer.require, ...composer['require-dev'] } : {};
   if (req['inertiajs/inertia-laravel']) return 'monolith-inertia';
   if (req['laravel/framework']) return 'laravel-api';
+  const pyproject = readText(path.join(root, 'pyproject.toml')) || '';
+  const requirements = readText(path.join(root, 'requirements.txt')) || '';
+  if (/^\s*fastapi\s*=/mi.test(pyproject) ||
+      /["']fastapi(?=[\s[<>=!~;@"'])/i.test(pyproject) ||
+      /^\s*fastapi(?=\s|\[|[<>=!~;@]|$)/mi.test(requirements)) return 'fastapi-api';
   if (deps.expo || deps['react-native']) return 'react-native';
   if (deps.react) return 'react-spa';
   return null;
@@ -545,6 +550,7 @@ function detectStack(root) {
 const STACKS = {
   'monolith-inertia': { label: 'Monolito Laravel + Inertia + React', agent: 'nexo', plugins: ['slas-core', 'slas-laravel', 'slas-react', 'slas-inertia'] },
   'laravel-api': { label: 'API Laravel', agent: 'atlas', plugins: ['slas-core', 'slas-laravel'] },
+  'fastapi-api': { label: 'API FastAPI', agent: 'pyra', plugins: ['slas-core', 'slas-fastapi'] },
   'react-spa': { label: 'Frontend React SPA', agent: 'iris', plugins: ['slas-core', 'slas-react', 'slas-spa'] },
   'react-native': { label: 'Móvil React Native + Expo', agent: 'nova', plugins: ['slas-core', 'slas-mobile'] },
 };

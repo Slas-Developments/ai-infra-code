@@ -28,6 +28,7 @@ Interprétalo así (sin argumentos = diff de la rama actual contra su base):
 1. Lee `.claude/ai-infra.json` (campo `stack`) y carga con la herramienta Skill los packs de review que corresponden:
    - `monolith-inertia` → `slas-laravel:lupa-laravel`, `slas-react:lupa-react`, `slas-inertia:lupa-inertia`
    - `laravel-api` → `slas-laravel:lupa-laravel`
+   - `fastapi-api` → `slas-fastapi:lupa-fastapi`
    - `react-spa` → `slas-react:lupa-react`, `slas-spa:lupa-spa`
    - `react-native` → `slas-mobile:lupa-rn`
 2. Lee la skill del proyecto `project-profile` (estructuras que no existen → `n/a`; comandos de verificación) y las rules de `.claude/rules/` que cubren las rutas del diff.

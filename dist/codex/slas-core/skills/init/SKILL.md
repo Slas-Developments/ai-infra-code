@@ -22,7 +22,7 @@ Si el comando `ai-infra` no está en el PATH, usa `node .ai-infra/bin/ai-infra.c
 
 - Sin `--prefix` y sin `.claude/ai-infra.json` previo, pregunta el prefijo de tarea del proyecto (p. ej. `FB`, `TQ`).
 - Si ya existe un stack en `.claude/ai-infra.json`, reutilízalo salvo que la persona solicite cambiarlo explícitamente.
-- Si falta el stack, pide a la persona que elija entre `monolith-inertia` (Laravel + Inertia + React), `laravel-api`, `react-spa` y `react-native`. Puedes sugerir uno a partir de `composer.json` o `package.json`. Ejecuta el CLI con `--stack <stack>` una vez confirmado. En una terminal interactiva, la persona también puede elegir directamente en el menú de `init`.
+- Si falta el stack, pide a la persona que elija entre `monolith-inertia` (Laravel + Inertia + React), `laravel-api`, `fastapi-api`, `react-spa` y `react-native`. Puedes sugerir uno a partir de `composer.json`, `pyproject.toml`, `requirements.txt` o `package.json`. Ejecuta el CLI con `--stack <stack>` una vez confirmado. En una terminal interactiva, la persona también puede elegir directamente en el menú de `init`.
 
 El comando crea o actualiza:
 

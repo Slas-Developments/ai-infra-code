@@ -59,10 +59,11 @@ Si no hay repositorio git, revisa los archivos indicados y dilo en el reporte. I
 |---|---|
 | `monolith-inertia` | `slas-laravel:lupa-laravel` + `slas-react:lupa-react` + `slas-inertia:lupa-inertia` |
 | `laravel-api` | `slas-laravel:lupa-laravel` |
+| `fastapi-api` | `slas-fastapi:lupa-fastapi` |
 | `react-spa` | `slas-react:lupa-react` + `slas-spa:lupa-spa` |
 | `react-native` | `slas-mobile:lupa-rn` |
 
-   - Sin `ai-infra.json` o sin `stack`: dedúcelo de `composer.json` / `package.json`, dilo en el reporte y sugiere `/slas-core:init`.
+   - Sin `ai-infra.json` o sin `stack`: consulta `composer.json`, `pyproject.toml`, `requirements.txt` o `package.json`, dilo en el reporte y sugiere `/slas-core:init`.
    - Si el diff solo toca un lado (p. ej. solo backend en un monolito), carga solo el pack de ese lado.
    - Si un pack no está instalado, dilo en el reporte y revisa con las rules disponibles; no inventes su contenido.
    - Los `references/` de cada pack se leen **solo** si el diff toca esa área.

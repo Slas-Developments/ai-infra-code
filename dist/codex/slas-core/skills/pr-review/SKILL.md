@@ -27,12 +27,13 @@ El workflow clasifica los archivos del PR según el `stack` de `.claude/ai-infra
 | Stack | Áreas que pueden existir |
 |---|---|
 | `laravel-api` | backend |
+| `fastapi-api` | backend |
 | `react-spa`, `react-native` | frontend |
 | `monolith-inertia` | backend y frontend |
 
 - **El reporte solo tiene secciones de las áreas que el PR toca.** Un área que el stack no tiene no aparece, ni siquiera como `n/a`: en una API no se habla de frontend, en una SPA no se habla de backend.
 - En un monolito, si el PR solo toca un lado, el reporte es de ese lado. Si toca los dos (en el mismo commit o en pushes distintos), es **un** reporte con los dos, consolidado.
-- **Vistas de servidor** (PDF, correo, notificaciones: `resources/views/**`, `app/Mail`, `app/Notifications`, lo que tenga `pdf` en `app/`) son **backend**, también en un monolito. Las recibes en `vistas=<lista>` y el motor de PDF del proyecto en `pdf=<motores>`. Las revisas con la referencia de vistas de servidor del pack backend (`lupa-laravel` → `server-views.md`), no con los packs de React. La vista raíz de Inertia (`resources/views/app.blade.php`) es frontend.
+- En los stacks Laravel, las **vistas de servidor** (PDF, correo, notificaciones: `resources/views/**`, `app/Mail`, `app/Notifications`, lo que tenga `pdf` en `app/`) son **backend**. Las recibes en `vistas=<lista>` y el motor de PDF del proyecto en `pdf=<motores>`. Revísalas con `lupa-laravel` → `server-views.md`. La vista raíz de Inertia (`resources/views/app.blade.php`) es frontend.
 
 ### Argumentos
 
@@ -53,7 +54,7 @@ El workflow clasifica los archivos del PR según el `stack` de `.claude/ai-infra
 | `#n consolidar partes=<dir> areas=… revisadas=… [anterior=…]` | Consolidación | Unes las partes nuevas con las secciones arrastradas del reporte anterior, haces §2, §3, §4 y la coherencia entre capas, y entregas el reporte final (§8) |
 
 - La lista de archivos manda: no revises archivos de fuera de ella, aunque estén en el diff. Si la lista no existe o está vacía, detente y dilo.
-- Los packs se cargan **solo los del área**: backend → `lupa-laravel`; frontend → `lupa-react` + `lupa-inertia` (monolito), `lupa-react` + `lupa-spa` o `lupa-rn`, según el `stack`.
+- Carga solo los packs del área y stack. Backend: `lupa-fastapi` en `fastapi-api`, `lupa-laravel` en los stacks Laravel. Frontend: `lupa-react` + `lupa-inertia` (monolito), `lupa-react` + `lupa-spa` o `lupa-rn`.
 - Dentro de un área sigue valiendo la lectura por lotes de §1.1, sobre los archivos del delta.
 
 **Solo PRs contra ramas de trabajo.** El review se hace cuando una rama de tarea (`task/FB-50`) entra a su rama de trabajo padre (un sprint o un `feature` que agrupa tareas, como `feature/FB-005`). Si la base del PR es `testBranch` (`qa`), `releaseFrom` (`develop`/`dev`) o `main`, **no revises**: lo que llega ahí ya pasó sus reviews (a `qa` va a probarse; a `develop` y `main`, aprobado). Devuelve solo esta línea y termina:

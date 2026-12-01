@@ -16,6 +16,11 @@
       "description": "Backend Laravel compartido: ATLAS (APIs), arquitectura Service-Repository, contrato de API y review backend"
     },
     {
+      "name": "slas-fastapi",
+      "source": "./plugins/slas-fastapi",
+      "description": "APIs FastAPI de SLAS: PYRA, arquitectura Service-Repository, convenciones Python, tests y revisión con LUPA"
+    },
+    {
       "name": "slas-react",
       "source": "./plugins/slas-react",
       "description": "React web compartido: composición, buenas prácticas y renderizado, UX/UI web y review base"

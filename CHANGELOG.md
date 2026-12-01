@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- **FastAPI**. El stack `fastapi-api` incorpora `slas-fastapi` y PYRA para Codex y Claude Code. Incluye APIRouter por recurso, Service–Repository, convenciones Python, pruebas pytest y un pack de LUPA para revisión local y de PRs.
+
 - **Instalación de Codex**: la skill `$init` y el CLI del proyecto reutilizan el marketplace registrado para preparar el contexto e instalar los subagentes personales.
 
 - **LUPA en Actions**: se cambia a la acción oficial de Codex con `OPENAI_API_KEY`. Los jobs de revisión y consolidación usan las reglas del catálogo privado con `AI_INFRA_TOKEN` y Codex trabaja con un perfil de solo lectura.

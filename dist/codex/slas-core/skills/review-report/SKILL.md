@@ -22,7 +22,7 @@ Todo review de LUPA termina en **este** reporte, con estas secciones, en este or
 - Español; los identificadores de código quedan como están.
 - **Quien invoca a LUPA muestra el reporte tal cual**, sin reformatearlo, resumirlo ni cambiar categorías o iconos.
 - **Modo PR** (`pr-review`): mismo formato con estas diferencias: la primera línea es el marcador `<!-- slas-lupa-pr-review sha=<headRefOid> rev=<n> areas=<áreas> -->`; se agregan `## Contexto del PR` y `## Seguimiento` entre el encabezado y la tabla §0 (ver abajo); la línea de Verificaciones dice `delegadas al CI del proyecto`; y en un monolito el reporte cierra con los contratos ocultos. Fuera del modo PR esas secciones no existen.
-- **Solo las áreas que el PR toca.** El reporte no menciona un área que el PR no tiene, ni el stack permite: en `laravel-api` no hay filas F ni una palabra de frontend; en `react-spa`/`react-native` no hay filas B. Nada de `n/a (no hay frontend)`.
+- **Solo las áreas que el PR toca.** En `laravel-api` y `fastapi-api`, reporta solo backend. En `react-spa` y `react-native`, reporta solo frontend. Omite las áreas fuera del diff y del stack.
 
 ## Plantilla
 

@@ -12,6 +12,7 @@ const marketplace = 'slas-ai-infra-code';
 const stacks = {
   'monolith-inertia': ['nexo', 'slas-core', 'slas-laravel', 'slas-react', 'slas-inertia'],
   'laravel-api': ['atlas', 'slas-core', 'slas-laravel'],
+  'fastapi-api': ['pyra', 'slas-core', 'slas-fastapi'],
   'react-spa': ['iris', 'slas-core', 'slas-react', 'slas-spa'],
   'react-native': ['nova', 'slas-core', 'slas-mobile'],
 };
@@ -64,6 +65,12 @@ for (const [stack, [agent, ...plugins]] of Object.entries(stacks)) {
       assert(!fs.existsSync(path.join(cwd, rel)), rel);
     }
     assert(fs.existsSync(path.join(cwd, '.githooks/pre-commit')));
+    if (stack === 'fastapi-api') {
+      assert.match(read(cwd, 'AGENTS.md'), /fastapi\/architecture\.md/);
+      assert.match(read(cwd, '.claude/rules/rules-infra/fastapi/architecture.md'), /APIRouter/);
+      assert.match(read(cwd, '.claude/rules/rules-infra/fastapi/testing.md'), /fastapi-testing/);
+      assert(!fs.existsSync(path.join(cwd, '.claude/rules/rules-infra/backend/controllers.md')));
+    }
     run(cwd, ['init', '--claude']);
     const settings = JSON.parse(read(cwd, '.claude/settings.json'));
     assert.deepEqual(Object.keys(settings.enabledPlugins).sort(), plugins.map((name) => name + '@' + marketplace).sort());
@@ -104,7 +111,7 @@ test('migrar retira copias intactas y conserva archivos modificados', (t) => {
   run(cwd, ['sync-project', '--check']);
 });
 
-test('instala siete agentes personales y protege archivos propios', (t) => {
+test('instala los agentes personales y protege archivos propios', (t) => {
   const dir = fixture(t);
   const args = ['install-codex-agents', '--dir', dir];
   const other = path.join(dir, 'nova.toml');
@@ -113,6 +120,7 @@ test('instala siete agentes personales y protege archivos propios', (t) => {
   assert.deepEqual(fs.readdirSync(dir), ['nova.toml']);
   fs.unlinkSync(other);
   run(root, args);
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['atlas', 'hermes', 'iris', 'lupa', 'nexo', 'nova', 'thot'].map((name) => name + '.toml'));
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['atlas', 'hermes', 'iris', 'lupa', 'nexo', 'nova', 'pyra', 'thot'].map((name) => name + '.toml'));
+  assert.match(read(dir, 'pyra.toml'), /fastapi-service-repository[\s\S]*fastapi-testing/);
   run(root, [...args, '--check']);
 });

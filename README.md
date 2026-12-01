@@ -14,6 +14,7 @@ Las versiones se declaran por plugin. Consulta [las convenciones](docs/CONVENTIO
 |---|---|---|
 | **NEXO** | Núcleo EXperto Orquestador | Monolitos Laravel + Inertia + React |
 | **ATLAS** | Arquitecto Técnico de Laravel API Services | APIs Laravel |
+| **PYRA** | Python y Repositorios para APIs | APIs FastAPI |
 | **IRIS** | Interfaces React con Integración de Servicios | Frontends React + TS (SPA) |
 | **NOVA** | Navegación, Orquestación y Vistas para Apps | Apps React Native + Expo |
 | **LUPA** | Lector Unificado de Pull requests y Arquitectura | Code review según el stack (solo lectura) |
@@ -26,6 +27,7 @@ Las versiones se declaran por plugin. Consulta [las convenciones](docs/CONVENTIO
 |---|---|
 | `slas-core` | LUPA, THOT, HERMES, flujo git, review, hooks de seguridad, CLI `ai-infra` y espejo |
 | `slas-laravel` | ATLAS, Service-Repository, contrato de API, review backend, rules `backend/*` |
+| `slas-fastapi` | PYRA, APIRouter y Service–Repository, convenciones Python, pytest y review con LUPA |
 | `slas-react` | Composición, buenas prácticas, UX/UI web, review React, rules `react/*` |
 | `slas-inertia` | NEXO, arquitectura frontend Inertia, contrato props ↔ tipos, review Inertia |
 | `slas-spa` | IRIS, arquitectura SPA, consumo de API, SEO, review SPA |
@@ -35,6 +37,7 @@ Las versiones se declaran por plugin. Consulta [las convenciones](docs/CONVENTIO
 |---|---|---|
 | Monolito Laravel + Inertia + React | `monolith-inertia` | core, laravel, react, inertia |
 | API Laravel | `laravel-api` | core, laravel |
+| API FastAPI | `fastapi-api` | core, fastapi |
 | Frontend React SPA | `react-spa` | core, react, spa |
 | Móvil React Native + Expo | `react-native` | core, mobile |
 
@@ -229,6 +232,7 @@ Uno por stack. Leen el `project-profile` y las rules del proyecto antes de tocar
 |---|---|---|---|
 | **NEXO** | `slas-inertia` · `@agent-slas-inertia:nexo` | Monolito Laravel + Inertia + React | Features, CRUD completos, cambios de backend o frontend, o que crucen las dos capas (props de Inertia, tipos TS, rutas) |
 | **ATLAS** | `slas-laravel` · `@agent-slas-laravel:atlas` | API Laravel | Módulos y endpoints con Service-Repository y API versionada, refactors y tests |
+| **PYRA** | `slas-fastapi` · `@agent-slas-fastapi:pyra` | API FastAPI | Endpoints por recurso con APIRouter, Service–Repository, SQLAlchemy y pytest |
 | **IRIS** | `slas-spa` · `@agent-slas-spa:iris` | React + TS (SPA con Vite) | Módulos, hooks, services, páginas públicas con SEO, consumo de la API |
 | **NOVA** | `slas-mobile` · `@agent-slas-mobile:nova` | Expo + React Native | Features, pantallas, navegación con expo-router, capa api → service → hook → screen |
 
@@ -283,6 +287,7 @@ Aplica el §0 completo de los packs, pero del resto solo reporta 🔴: las suger
 | Stack | Qué trae el comentario |
 |---|---|
 | `laravel-api` | Solo backend |
+| `fastapi-api` | Solo backend con el pack `slas-fastapi:lupa-fastapi` |
 | `react-spa`, `react-native` | Solo frontend |
 | `monolith-inertia` | Las áreas que el PR tocó, en un solo reporte. Si subes primero backend y después frontend, el segundo push revisa solo frontend, arrastra el backend y comprueba que los contratos entre capas coincidan (props, rutas, tipos) |
 
@@ -358,5 +363,5 @@ Los PR y los merges los hace siempre una persona: los hooks bloquean `gh pr crea
 - Al cambiar rules, sube la versión del plugin en su `plugin.json` y en la cabecera `rules-infra vX.Y.Z` de cada rule; los proyectos la reciben con `/slas-core:sync`.
 - Cambios en el CLI: `node --check plugins/slas-core/bin/ai-infra.cjs` y un smoke test en un repo temporal (init, dos `mirror`, `mirror --check`, commit).
 - Si cambian los plugins o el CLI, actualiza el catálogo de Codex con `node plugins/slas-core/bin/ai-infra.cjs build-codex`, compruébalo con `build-codex --check` e incluye los archivos generados en el mismo cambio.
-- Ejecuta `node --test tests/native-distribution.test.cjs` para cruzar ambos catálogos contra los cuatro stacks y verificar la migración.
+- Ejecuta `node --test tests/native-distribution.test.cjs` para cruzar ambos catálogos contra los stacks y verificar la migración.
 - Registra los cambios en [CHANGELOG.md](CHANGELOG.md).
