@@ -6,7 +6,7 @@ Es un **repositorio privado de plugins de SLAS** para Claude Code, Codex y Antig
 
 Las versiones se declaran por plugin. Consulta [las convenciones](docs/CONVENTIONS.md) para mantener la fuente común y [la propuesta original](docs/PROPUESTA.md) para el historial del diseño.
 
-**¿Vas a usar Codex?** Sigue el [orden de instalación](#instalación-paso-a-paso-en-codex): instala `slas-core`, ejecuta `$init` en el proyecto y luego agrega los plugins que indique el stack.
+**¿Vas a usar Codex?** Sigue el [orden de instalación](#instalación-paso-a-paso-en-codex): instala `slas-core` y ejecuta `$init` en el proyecto para aplicar los plugins del stack.
 
 ## Agentes
 
@@ -60,18 +60,12 @@ Necesitas Codex CLI, Node ≥ 18, Git y acceso de lectura al repo privado. Cada 
    $init FB
    ```
 
-3. **Instala los plugins que te indicó `$init`.** Puedes usar `/plugins` dentro de Codex o `codex plugin add` en la terminal. El siguiente comando es solo el ejemplo para API Laravel. Instalar `slas-laravel` por sí solo no abre el selector de stack.
-
-   ```bash
-   codex plugin add slas-laravel@slas-ai-infra-code
-   ```
-
-4. **Verifica el resultado.** Completa el perfil en `.claude/skills/project-profile/SKILL.md` y sincroniza el contexto. El modo nativo de Codex prepara el contexto compartido y los hooks de Git sin generar mirrors de Codex.
+3. **Verifica el resultado.** `$init` actualiza el marketplace, instala los plugins que falten y configura la selección en `.codex/config.toml`. Los plugins SLAS de otros stacks quedan deshabilitados solo en este proyecto. Completa el perfil en `.claude/skills/project-profile/SKILL.md` y sincroniza el contexto.
 
    ```bash
    node .ai-infra/bin/ai-infra.cjs sync-project
    node .ai-infra/bin/ai-infra.cjs sync-project --check
-   codex plugin list --marketplace slas-ai-infra-code
+   codex plugin list --marketplace slas-ai-infra-code --json
    git status --short --untracked-files=all
    ```
 

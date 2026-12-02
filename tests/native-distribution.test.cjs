@@ -57,13 +57,34 @@ test('sin terminal, init exige un stack explícito aunque pueda sugerir uno', (t
   assert.equal(JSON.parse(read(cwd, '.claude/ai-infra.json')).stack, 'react-native');
 });
 
+test('Codex actualiza la selección local al cambiar de stack y conserva otros ajustes', (t) => {
+  const cwd = fixture(t);
+  const config = path.join(cwd, '.codex', 'config.toml');
+  const custom = 'model = "custom"\n\n[plugins."extra@otro"]\nenabled = true\n';
+  fs.mkdirSync(path.dirname(config));
+  fs.writeFileSync(config, custom);
+  run(cwd, ['init', '--codex', '--prefix', 'SL', '--stack', 'laravel-api']);
+  assert(read(cwd, '.codex/config.toml').includes('[plugins."slas-laravel@slas-ai-infra-code"]\nenabled = true'));
+  run(cwd, ['init', '--codex', '--stack', 'fastapi-api']);
+  const updated = read(cwd, '.codex/config.toml');
+  assert(updated.startsWith(custom));
+  assert(updated.includes('[plugins."slas-laravel@slas-ai-infra-code"]\nenabled = false'));
+  assert(updated.includes('[plugins."slas-fastapi@slas-ai-infra-code"]\nenabled = true'));
+  run(cwd, ['init', '--codex']);
+  assert.equal(read(cwd, '.codex/config.toml'), updated);
+});
+
 for (const [stack, [agent, ...plugins]] of Object.entries(stacks)) {
   test('preparación nativa para ' + stack, (t) => {
     const cwd = fixture(t);
     run(cwd, ['init', '--codex', '--prefix', 'SL', '--stack', stack]);
     assert.match(read(cwd, 'AGENTS.md'), new RegExp('Desarrollo: .*' + agent));
-    for (const rel of ['.claude/settings.json', '.codex', '.agents/skills', '.kiro', '.ai-infra/rules']) {
+    for (const rel of ['.claude/settings.json', '.codex/agents', '.codex/hooks.json', '.agents/skills', '.kiro', '.ai-infra/rules']) {
       assert(!fs.existsSync(path.join(cwd, rel)), rel);
+    }
+    const codex = read(cwd, '.codex/config.toml');
+    for (const plugin of new Set(Object.values(stacks).flatMap(([, ...names]) => names))) {
+      assert(codex.includes(`[plugins."${plugin}@${marketplace}"]\nenabled = ${plugins.includes(plugin)}`));
     }
     assert(fs.existsSync(path.join(cwd, '.githooks/pre-commit')));
     if (stack === 'fastapi-api') {
@@ -75,7 +96,7 @@ for (const [stack, [agent, ...plugins]] of Object.entries(stacks)) {
     run(cwd, ['init', '--claude']);
     const settings = JSON.parse(read(cwd, '.claude/settings.json'));
     assert.deepEqual(Object.keys(settings.enabledPlugins).sort(), plugins.map((name) => name + '@' + marketplace).sort());
-    assert(!fs.existsSync(path.join(cwd, '.codex')));
+    assert.equal(read(cwd, '.codex/config.toml'), codex);
     run(cwd, ['sync-project', '--check']);
   });
 
