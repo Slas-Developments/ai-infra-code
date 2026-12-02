@@ -3,7 +3,7 @@ name: pr-review
 description: "Lanza a LUPA para revisar un PR abierto de una rama de tarea a su rama de trabajo, manualmente o desde GitHub Actions. Consulta el PR y su diff, usa el comentario de orientación como contexto y contrasta intención, alcance y despliegue con los packs del stack. Los PR a qa, develop o main se omiten. Solo lectura. Devuelve el reporte al chat en modo manual o al workflow en CI."
 ---
 
-<!-- generado por ai-infra-code v0.2.0 desde slas-core:pr-review — no editar -->
+<!-- generado por ai-infra-code v0.3.0 desde slas-core:pr-review — no editar -->
 
 Cuando puedas delegar, usa el agente `lupa` del proyecto. Aplica sus límites de trabajo también al ejecutar esta skill directamente.
 

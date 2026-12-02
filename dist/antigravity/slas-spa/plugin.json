@@ -1,0 +1,10 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "slas-spa",
+  "displayName": "SLAS spa",
+  "version": "0.1.0",
+  "description": "Frontends React + TS (SPA con Vite): IRIS, arquitectura Service-Hook-Component, consumo de API, SEO y review",
+  "author": {
+    "name": "SLAS Developments"
+  }
+}

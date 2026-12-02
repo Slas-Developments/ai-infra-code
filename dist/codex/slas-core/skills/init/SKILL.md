@@ -3,7 +3,7 @@ name: init
 description: "Prepara el contexto compartido de un proyecto SLAS, declara su stack, sincroniza reglas, crea el perfil y prepara los git hooks."
 ---
 
-<!-- generado por ai-infra-code v0.2.0 desde slas-core:init — no editar -->
+<!-- generado por ai-infra-code v0.3.0 desde slas-core:init — no editar -->
 
 Desde la raíz del proyecto, ejecuta `codex plugin marketplace list --json`. Usa el campo `root` de la entrada registrada `slas-ai-infra-code` y ejecuta `node "<root>/plugins/slas-core/bin/ai-infra.cjs"` con los argumentos de abajo. Si el catálogo no está registrado, pide a la persona registrarlo primero. Reutiliza la copia que administra Codex.
 Para completar la instalación personal, ejecuta `install-codex-agents` con ese mismo CLI. Indica los plugins nativos correspondientes al stack para que la persona los instale desde `/plugins` o `codex plugin add`.

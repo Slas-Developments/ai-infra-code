@@ -3,7 +3,7 @@ name: branch
 description: "Crea la rama de trabajo de una tarea con el formato {tipo}/{PREFIJO-número} desde la base correcta del catálogo git de SLAS (o sugiere el tipo a partir de una descripción), guarda su base para el diff y muestra el recorrido esperado del PR. Con \"behind\" reporta qué ramas están detrás de main. Lanza a HERMES; nunca abre PR ni hace merge."
 ---
 
-<!-- generado por ai-infra-code v0.2.0 desde slas-core:branch — no editar -->
+<!-- generado por ai-infra-code v0.3.0 desde slas-core:branch — no editar -->
 
 Cuando puedas delegar, usa el agente `hermes` del proyecto. Aplica sus límites de trabajo también al ejecutar esta skill directamente.
 

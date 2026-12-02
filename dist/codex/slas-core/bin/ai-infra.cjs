@@ -11,7 +11,7 @@ const readline = require('node:readline');
 const { execSync, spawnSync, spawn } = require('child_process');
 
 const MARKETPLACE = 'slas-ai-infra-code';
-const DEFAULT_TARGETS = ['kiro', 'grok_build', 'cursor', 'copilot', 'factory', 'gemini', 'amp'];
+const DEFAULT_TARGETS = ['kiro', 'grok_build', 'cursor', 'copilot', 'factory', 'amp'];
 const DEFAULT_PROTECTED = ['main', 'develop'];
 const CORE_AGENTS = ['lupa', 'thot', 'hermes'];
 const GIT_HOOKS = ['pre-commit', 'prepare-commit-msg', 'commit-msg', 'post-commit', 'post-checkout', 'post-merge', 'pre-rebase', 'post-rewrite', 'pre-push'];
@@ -252,10 +252,10 @@ function listDirs(dir) {
 
 function targetsOf(project) {
   const fromConfig = project.config && project.config.mirror && project.config.mirror.targets;
-  if (project.config?.distribution === 'native') return (fromConfig || []).filter((target) => target !== 'codex');
-  if (fromConfig && fromConfig.length) return fromConfig.filter((target) => target !== 'codex');
   const fromBoost = project.boost && project.boost.agents && project.boost.agents.filter((a) => a !== 'claude_code');
-  return fromBoost && fromBoost.length ? fromBoost.filter((target) => target !== 'codex') : DEFAULT_TARGETS;
+  const targets = project.config?.distribution === 'native' ? (fromConfig || [])
+    : fromConfig?.length ? fromConfig : fromBoost?.length ? fromBoost : DEFAULT_TARGETS;
+  return targets.filter((target) => !['codex', 'gemini', 'antigravity'].includes(target));
 }
 
 function header(version, source) {
@@ -317,7 +317,7 @@ function buildMirror(project, infraRoot, version) {
   }
 
   const skillTargets = [];
-  if (['amp', 'factory', 'cursor', 'copilot', 'gemini', 'antigravity'].some((t) => targets.has(t))) skillTargets.push('.agents/skills');
+  if (['amp', 'factory', 'cursor', 'copilot'].some((t) => targets.has(t))) skillTargets.push('.agents/skills');
   if (targets.has('kiro')) skillTargets.push('.kiro/skills');
   if (targets.has('grok_build')) skillTargets.push('.grok/skills');
   for (const [name, skill] of skills) {
@@ -337,7 +337,6 @@ function buildMirror(project, infraRoot, version) {
     const mdAgent = (extra = '') => `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n${extra}---\n${head}\n\n${prompt}\n`;
     if (targets.has('kiro')) put(`.kiro/agents/${name}.md`, mdAgent());
     if (targets.has('factory')) put(`.factory/droids/${name}.md`, mdAgent());
-    if (targets.has('gemini')) put(`.gemini/agents/${name}.md`, mdAgent());
     if (targets.has('cursor')) put(`.cursor/agents/${name}.md`, mdAgent(readOnly ? 'readonly: true\n' : ''));
     if (targets.has('grok_build')) put(`.grok/agents/${name}.md`, mdAgent());
     if (targets.has('copilot')) put(`.github/agents/${name}.agent.md`, `---\ndescription: ${JSON.stringify(description)}\n---\n${head}\n\n${prompt}\n`);
@@ -358,7 +357,6 @@ function buildMirror(project, infraRoot, version) {
   const guardCmd = 'node .ai-infra/bin/ai-infra.cjs guard';
   const hookConfig = { hooks: { PreToolUse: [{ matcher: '.*', hooks: [{ type: 'command', command: guardCmd }] }] } };
   if (targets.has('factory')) put('.factory/hooks.json', JSON.stringify(hookConfig, null, 2) + '\n');
-  if (targets.has('gemini')) put('GEMINI.md', `${header(version, 'AGENTS.md')}\n@./AGENTS.md\n`);
 
   put('.ai-infra/bin/ai-infra.cjs', readUtf8(path.join(infraRoot, 'plugins', 'slas-core', 'bin', 'ai-infra.cjs')));
   // core.hooksPath=.githooks desactiva .git/hooks: cada wrapper encadena el hook local de la máquina
@@ -621,9 +619,10 @@ async function cmdInit(args) {
     mirror: { targets: [] },
   };
   config.stack = stack;
-  if (!existing || args.codex || args.claude) {
+  if (!existing || args.codex || args.claude || args.antigravity) {
+    const targets = existing && args.antigravity ? targetsOf(loadProject(root)) : [];
     config.distribution = 'native';
-    config.mirror = { targets: [] };
+    config.mirror = { ...config.mirror, targets };
   }
   writeJson(configPath, config);
 
@@ -631,7 +630,7 @@ async function cmdInit(args) {
   const settings = readJson(settingsPath, {});
   const source = { source: 'github', repo: config.github.marketplace };
   if (args.ref) source.ref = args.ref;
-  if (args.claude || (!existing && !args.codex) || settings.extraKnownMarketplaces?.[MARKETPLACE]) {
+  if (args.claude || (!existing && !args.codex && !args.antigravity) || settings.extraKnownMarketplaces?.[MARKETPLACE]) {
     settings.extraKnownMarketplaces = { ...settings.extraKnownMarketplaces, [MARKETPLACE]: { ...settings.extraKnownMarketplaces?.[MARKETPLACE], source: { ...settings.extraKnownMarketplaces?.[MARKETPLACE]?.source, ...source }, autoUpdate: true } };
     settings.enabledPlugins ||= {};
     const slasPlugins = new Set(Object.values(STACKS).flatMap((entry) => entry.plugins));
@@ -651,7 +650,7 @@ async function cmdInit(args) {
     if (!exists(business)) writeText(business, readUtf8(path.join(infraRoot, 'templates', 'rules', 'business', 'README.md')));
   }
   cmdSync({ ...args, quiet: true });
-  cmdMirror({ ...args, quiet: true });
+  cmdMirror({ ...args, quiet: !args.antigravity });
   const hooksNote = activateGitHooks(root) ? 'git hooks activados' : 'git hooks pendientes: se activan solos cuando .githooks/ llegue a origin/main';
   console.log(`ai-infra inicializado: stack ${stack}, plugins ${STACKS[stack].plugins.join(', ')}; ${hooksNote}.`);
 }
@@ -659,11 +658,19 @@ async function cmdInit(args) {
 // ---------- guardias (Claude Code y otras IAs con hooks compatibles) ----------
 
 function deny(reason) {
+  if (process.argv[2] === 'antigravity-guard') {
+    process.stdout.write(JSON.stringify({ decision: 'deny', reason }));
+    process.exit(0);
+  }
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }));
   process.exit(0);
 }
 
 function ask(reason) {
+  if (process.argv[2] === 'antigravity-guard') {
+    process.stdout.write(JSON.stringify({ decision: 'force_ask', reason }));
+    process.exit(0);
+  }
   if (process.argv[2] === 'codex-guard') {
     deny(reason + ' Ejecuta el comando manualmente si corresponde.');
   }
@@ -688,6 +695,30 @@ function cmdGuard() {
   if (command) guardCommand(String(command), project);
   if (filePath && /write|edit/i.test(String(input.tool_name || input.toolName || 'edit'))) guardEdit(String(filePath), project);
   process.exit(0);
+}
+
+function antigravityHook(action) {
+  const input = safeParse(readStdin());
+  const project = input?.cwd && loadProject(findProjectRoot(input.cwd));
+  const stack = STACKS[project?.config?.stack];
+  const tool = input?.toolCall;
+  const file = ['edit_file', 'write_file'].includes(tool?.name) && tool.args?.Path;
+  const write = (value) => process.stdout.write(JSON.stringify(value));
+  if (action === 'guard') {
+    if (stack) {
+      if (tool?.name === 'run_command' && tool.args?.CommandLine) guardCommand(tool.args.CommandLine, project);
+      if (file) guardEdit(path.resolve(input.cwd, file), project);
+    }
+    return write({ decision: 'allow' });
+  }
+  if (stack && action === 'post-edit' && file && !input.error) postEditFiles(project, [path.resolve(input.cwd, file)]);
+  if (stack && action === 'session-start') {
+    activateGitHooks(project.root);
+    return write({ injectSteps: [{ systemMessage: { systemMessage:
+      `SLAS: stack ${project.config.stack}; agente ${stack.agent}; plugins ${stack.plugins.join(', ')}. Lee AGENTS.md y el perfil del proyecto. Los PR y merges son manuales.`,
+    } }] });
+  }
+  write({});
 }
 
 function codexPatchFiles(patch) {
@@ -1013,6 +1044,128 @@ function cmdBuildCodex(args) {
   console.log('Marketplace Codex: ' + plugins.length + ' plugins; ' + changed.length + ' archivo(s) actualizado(s).');
 }
 
+function antigravitySkillName(plugin, name) {
+  return plugin === 'slas-core' ? 'slas-' + name : name === 'api-consumer' ? plugin + '-api-consumer' : name;
+}
+
+function antigravityText(text, owner) {
+  return text
+    .replace(/(\/?)\b(slas-[a-z]+):([\w-]+)/g, (_, slash, plugin, name) => slash + antigravitySkillName(plugin, name))
+    .replace(/`api-consumer`/g, () => ['slas-spa', 'slas-mobile'].includes(owner) ? '`' + antigravitySkillName(owner, 'api-consumer') + '`' : '`api-consumer`')
+    .replace(/\$ARGUMENTS\b/g, '<argumentos>')
+    .replace(/con la herramienta \*\*Skill\*\*|con la herramienta Skill/g, 'desde las skills del plugin')
+    .replace(/ se cargan solas al tocar sus rutas| se cargan automáticamente por ruta/gi, ' se leen según las rutas de la tarea')
+    .replace(/subagentes `Explore`/g, 'subagentes `research`')
+    .replace(/Si tienes la herramienta Agent/g, 'Si puedes delegar a subagentes');
+}
+
+function cmdBuildAntigravity(args) {
+  const root = path.resolve(__dirname, '../../..');
+  const catalog = readJson(path.join(root, '.claude-plugin', 'marketplace.json'));
+  const plugins = [...new Set(Object.values(STACKS).flatMap(({ plugins }) => plugins))];
+  if (!catalog || catalog.plugins.map(({ name }) => name).sort().join(',') !== plugins.slice().sort().join(',')) {
+    return fail('El catálogo de Claude Code y los plugins declarados por stack no coinciden.');
+  }
+  const published = 'dist/antigravity';
+  const files = new Map();
+  const agents = new Map();
+  const skillNames = new Set();
+  const json = (value) => JSON.stringify(value, null, 2) + '\n';
+  for (const name of plugins) {
+    const source = path.join(root, 'plugins', name);
+    const dest = published + '/' + name;
+    const put = (rel, content) => files.set(dest + '/' + rel, content);
+    const manifest = readJson(path.join(source, '.claude-plugin', 'plugin.json'));
+    if (manifest?.name !== name || !manifest.version || !manifest.description) return fail('Manifiesto de Claude Code inválido: ' + name);
+    const { version, description, author } = manifest;
+    put('plugin.json', json({ $schema: 'https://antigravity.google/schemas/v1/plugin.json',
+      name, displayName: 'SLAS ' + name.slice(5), version, description, author,
+    }));
+    for (const file of walk(path.join(source, 'skills'))) {
+      const [folder, ...parts] = toPosix(path.relative(path.join(source, 'skills'), file)).split('/');
+      const skill = antigravitySkillName(name, folder);
+      const rel = 'skills/' + skill + '/' + parts.join('/');
+      if (parts.join('/') !== 'SKILL.md') {
+        put(rel, parts[0] === 'references' && file.endsWith('.md') ? antigravityText(readUtf8(file), name) : fs.readFileSync(file));
+        continue;
+      }
+      const { data, body } = parseFrontmatter(readUtf8(file));
+      if (data.name !== folder || !data.description || skillNames.has(skill)) return fail('Skill inválida o duplicada: ' + file);
+      skillNames.add(skill);
+      const agent = data.agent?.split(':').pop();
+      let instructions = antigravityText(body, name).trim();
+      if (folder === 'init' && name === 'slas-core') {
+        instructions = instructions.replace('ai-infra init --claude', 'node "<clon-slas>/plugins/slas-core/bin/ai-infra.cjs" init --antigravity')
+          .split('\n').filter((line) => !line.startsWith('| `.claude/settings.json`')).join('\n');
+        instructions = 'Identifica el clon privado de ai-infra-code mediante AI_INFRA_ROOT o pide su ruta. Ejecuta el CLI desde el proyecto consumidor. Indica los plugins del stack y comprueba su instalación con `agy plugin list --json`.\n\n' + instructions;
+      }
+      if (data['disable-model-invocation'] === 'true') instructions = 'Ejecuta esta operación solo cuando la persona la solicite explícitamente.\n\n' + instructions;
+      if (agent) instructions = `Delega la tarea al agente ${agent} con el alcance y los argumentos de esta skill. Conserva sus permisos y el formato de salida.\n\n` + instructions;
+      put(rel, `---\nname: ${skill}\ndescription: ${JSON.stringify(antigravityText(data.description))}\n---\n\n${header(version, name + ':' + folder)}\n\n${instructions}\n`);
+    }
+    for (const file of walk(path.join(source, 'agents'), (f) => f.endsWith('.md'))) {
+      const { data, description: summary, readOnly, prompt } = agentDetails(file);
+      const agent = path.basename(file, '.md');
+      if (agent !== data.name || agents.has(agent)) return fail('Agente inválido o duplicado: ' + file);
+      agents.set(agent, name);
+      const model = { opus: 'pro', haiku: 'flash', inherit: 'inherit' }[data.model] || 'inherit';
+      const tools = ['read_file', 'run_command'];
+      if (!readOnly && agent !== 'hermes') tools.push('edit_file', 'write_file', 'manage_task');
+      const frontmatter = [
+        '---', 'name: ' + agent, 'description: ' + JSON.stringify(summary), 'model: ' + model,
+        'mainAgent: true', 'subagent: true', 'inheritMcp: false',
+        'commandExecutionPolicy: ' + (readOnly || agent === 'hermes' ? 'off' : 'sandbox'),
+        'tools:', ...tools.map((tool) => '  - ' + tool), '---',
+      ];
+      const context = 'Trabaja únicamente en proyectos SLAS. Lee AGENTS.md, el perfil y las reglas de negocio aplicables. Comprueba el stack antes de trabajar. En Antigravity las skills se leen desde los plugins habilitados o desde su ruta en el proyecto.';
+      const adaptedPrompt = prompt.replace(/(## Skills que debes leer antes de trabajar\n\n)[\s\S]*?(?=\n## |$)/, (_, heading) =>
+        heading + asList(data.skills).map((skill) => '- `' + skill + '`').join('\n') + '\n');
+      put('agents/' + agent + '.md', frontmatter.join('\n') + '\n\n' + header(version, name + ':' + agent) + '\n\n' + context + '\n\n' + antigravityText(adaptedPrompt, name).trimEnd() + '\n');
+    }
+    for (const file of walk(path.join(source, 'rules'), (f) => f.endsWith('.md'))) {
+      const rule = toPosix(path.relative(path.join(source, 'rules'), file)).replaceAll('/', '-');
+      const { data, body } = parseFrontmatter(readUtf8(file));
+      const globs = asList(data.paths);
+      const trigger = globs.length ? 'glob' : 'model_decision';
+      const ruleTitle = body.match(/^#\s+(.+)$/m)?.[1] || rule;
+      const scope = 'Regla SLAS: ' + ruleTitle + '. Aplica en proyectos con .claude/ai-infra.json y este plugin en su stack.';
+      put('rules/' + rule, `---\ntrigger: ${trigger}\ndescription: ${JSON.stringify(scope)}\n` +
+        (globs.length ? 'globs: ' + JSON.stringify(globs.join(', ')) + '\n' : '') + '---\n\n' +
+        header(version, name + ':' + rule) + '\n\n' + scope + '\n\n' + antigravityText(body.trim()) + '\n');
+    }
+    if (name === 'slas-core') {
+      const handler = (action, timeout) => ({ type: 'command', command: 'node ./scripts/ai-infra.cjs antigravity-' + action, timeout });
+      put('hooks.json', json({ 'slas-core': {
+        SessionStart: [handler('session-start', 15)],
+        PreToolUse: [{ matcher: '^(run_command|edit_file|write_file)$', hooks: [handler('guard', 15)] }],
+        PostToolUse: [{ matcher: '^(edit_file|write_file)$', hooks: [handler('post-edit', 90)] }],
+      } }));
+      put('scripts/ai-infra.cjs', readUtf8(__filename));
+    }
+  }
+  for (const [stack, entry] of Object.entries(STACKS)) {
+    if (!entry.plugins.includes(agents.get(entry.agent))) return fail('Agente de desarrollo ausente del stack ' + stack);
+  }
+  for (const agent of CORE_AGENTS) {
+    if (agents.get(agent) !== 'slas-core') return fail('Agente transversal ausente de slas-core: ' + agent);
+  }
+  const stale = walk(path.join(root, published)).map((file) => toPosix(path.relative(root, file))).filter((rel) => !files.has(rel));
+  if (stale.length) return fail('Retira los archivos obsoletos del paquete Antigravity:\n  ' + stale.join('\n  '));
+  const changed = [];
+  for (const [rel, content] of files) {
+    const file = path.join(root, rel);
+    const same = Buffer.isBuffer(content) ? exists(file) && content.equals(fs.readFileSync(file)) : readText(file) === content;
+    if (same) continue;
+    changed.push(rel);
+    if (!args.check) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, content);
+    }
+  }
+  if (args.check && changed.length) return fail('Distribución Antigravity desactualizada:\n  ' + changed.join('\n  '));
+  console.log('Antigravity: ' + plugins.length + ' plugins; ' + changed.length + ' archivo(s) actualizado(s).');
+}
+
 function cmdInstallCodexAgents(args) {
   if (args.dir === true) return fail('--dir requiere una ruta.');
   const root = findInfraRoot(null, true);
@@ -1047,7 +1200,8 @@ function cmdInstallCodexAgents(args) {
 
 const HELP = `ai-infra — infraestructura de IA de SLAS
 
-  ai-infra init --prefix FB [--stack ...] [--claude] [--codex] Prepara el proyecto
+  ai-infra init --prefix FB [--stack ...] [--claude] [--codex] [--antigravity] Prepara el proyecto
+  ai-infra build-antigravity [--check]                      Empaqueta los plugins Antigravity
   ai-infra build-codex [--check]                           Empaqueta el marketplace Codex
   ai-infra install-codex-agents [--dir <ruta>] [--check]    Instala los agentes personales
   ai-infra sync-project [--check]                          Actualiza reglas y contexto del proyecto
@@ -1076,6 +1230,10 @@ async function main() {
     'quality-gate': cmdQualityGate,
     'codex-quality-gate': () => { cmdQualityGate(); console.log('{}'); },
     'build-codex': () => cmdBuildCodex(args),
+    'build-antigravity': () => cmdBuildAntigravity(args),
+    'antigravity-guard': () => antigravityHook('guard'),
+    'antigravity-session-start': () => antigravityHook('session-start'),
+    'antigravity-post-edit': () => antigravityHook('post-edit'),
     'install-codex-agents': () => cmdInstallCodexAgents(args),
     'pre-push': cmdPrePush,
     'pre-commit': cmdPreCommit,

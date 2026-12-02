@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- **Antigravity**. Plugins nativos por stack, agentes integrados, skills y guardias. Se retira el mirror de Gemini CLI y se limpian sus salidas intactas al sincronizar cada proyecto.
+
 - **FastAPI**. El stack `fastapi-api` incorpora `slas-fastapi` y PYRA para Codex y Claude Code. Incluye APIRouter por recurso, Service–Repository, convenciones Python, pruebas pytest y un pack de LUPA para revisión local y de PRs.
 
 - **Instalación de Codex**: la skill `$init` y el CLI del proyecto reutilizan el marketplace registrado para preparar el contexto e instalar los subagentes personales.

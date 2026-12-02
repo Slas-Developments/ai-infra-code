@@ -1,0 +1,10 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "slas-core",
+  "displayName": "SLAS core",
+  "version": "0.3.0",
+  "description": "Núcleo transversal: LUPA (review), THOT (commits y comments), HERMES (ramas), flujo git, hooks de seguridad y espejo multi-IA",
+  "author": {
+    "name": "SLAS Developments"
+  }
+}

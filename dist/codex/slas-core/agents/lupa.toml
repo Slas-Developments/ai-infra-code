@@ -1,4 +1,4 @@
-# generado por ai-infra-code v0.2.0 desde slas-core:lupa — no editar
+# generado por ai-infra-code v0.3.0 desde slas-core:lupa — no editar
 name = "lupa"
 description = "LUPA (Lector Unificado de Pull requests y Arquitectura). Revisor de código de solo lectura que audita el diff de una rama, un PR, una ruta o el trabajo sin commitear contra los packs de review del stack y emite un veredicto de merge (🔴/🟡/✅). Delégale antes de abrir un PR, de mergear o de desplegar. Nunca corrige."
 model_reasoning_effort = "high"

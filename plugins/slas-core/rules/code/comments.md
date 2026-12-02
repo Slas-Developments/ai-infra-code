@@ -1,4 +1,4 @@
-<!-- ai-infra-code: rules-infra v0.1.0 — no editar en el proyecto; se sincroniza con /slas-core:sync -->
+<!-- ai-infra-code: rules-infra v0.3.0 — no editar en el proyecto; se sincroniza con /slas-core:sync -->
 # Comentarios en el código
 
 - Mínimos: el código se explica con buenos nombres. Si un nombre necesita un comentario para entenderse, renómbralo.

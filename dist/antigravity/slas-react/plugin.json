@@ -1,0 +1,10 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "slas-react",
+  "displayName": "SLAS react",
+  "version": "0.1.0",
+  "description": "React web compartido: composición, buenas prácticas y renderizado, UX/UI web y review base",
+  "author": {
+    "name": "SLAS Developments"
+  }
+}

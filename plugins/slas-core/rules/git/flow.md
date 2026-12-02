@@ -1,4 +1,4 @@
-<!-- ai-infra-code: rules-infra v0.1.0 — no editar en el proyecto; se sincroniza con /slas-core:sync -->
+<!-- ai-infra-code: rules-infra v0.3.0 — no editar en el proyecto; se sincroniza con /slas-core:sync -->
 # Flujo git
 
 Detalle completo en la skill `slas-core:git-flow`. Configuración del proyecto en `.claude/ai-infra.json`.
@@ -10,7 +10,7 @@ Detalle completo en la skill `slas-core:git-flow`. Configuración del proyecto e
 - Tipos: `feature`, `fix` (alias `bug`), `hotfix`, `task`, `refactor`, `perf`, `chore`, `docs`, `test`,
   `style`, `ci`, `build`, `release`, `spike`, `revert`.
 - `hotfix` nace de `main`; `feature`, `task` y `refactor` de `develop` o del sprint activo; el resto de `develop`.
-- **Mantenimiento del entorno de IA** (`chore/…` que solo toca `.claude/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, el espejo, `boost.json`, `config/boost.php` y `.ai-infra/`): nace de `main` y vuelve a `main`, sin pasar por `qa`. Nunca mezcla código de la aplicación; si lo necesita, es otra rama con su flujo normal.
+- **Mantenimiento del entorno de IA** (`chore/…` que solo toca `.claude/`, `CLAUDE.md`, `AGENTS.md`, el espejo, `boost.json`, `config/boost.php` y `.ai-infra/`): nace de `main` y vuelve a `main`, sin pasar por `qa`. Nunca mezcla código de la aplicación; si lo necesita, es otra rama con su flujo normal.
 - Crea ramas con `/slas-core:branch` (HERMES): guarda la base en `git config branch.<rama>.slas-base`.
 
 ## Recorrido

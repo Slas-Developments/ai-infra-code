@@ -1,0 +1,10 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "slas-fastapi",
+  "displayName": "SLAS fastapi",
+  "version": "0.1.0",
+  "description": "APIs FastAPI de SLAS: PYRA, arquitectura Service-Repository, convenciones Python, tests y revisión con LUPA",
+  "author": {
+    "name": "SLAS Developments"
+  }
+}

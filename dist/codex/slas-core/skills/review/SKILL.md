@@ -3,7 +3,7 @@ name: review
 description: "Lanza a LUPA para hacer code review de solo lectura del diff de la rama contra su base, de un PR, de una ruta o del trabajo sin commitear, y devuelve el reporte con veredicto de merge (🔴/🟡/✅). Úsala antes de abrir un PR, de mergear o de desplegar."
 ---
 
-<!-- generado por ai-infra-code v0.2.0 desde slas-core:review — no editar -->
+<!-- generado por ai-infra-code v0.3.0 desde slas-core:review — no editar -->
 
 Cuando puedas delegar, usa el agente `lupa` del proyecto. Aplica sus límites de trabajo también al ejecutar esta skill directamente.
 

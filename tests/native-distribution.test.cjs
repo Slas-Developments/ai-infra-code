@@ -43,6 +43,7 @@ function read(dir, rel) {
 
 test('los catálogos y los paquetes corresponden a los stacks', () => {
   run(root, ['build-codex', '--check']);
+  run(root, ['build-antigravity', '--check']);
 });
 
 test('sin terminal, init exige un stack explícito aunque pueda sugerir uno', (t) => {
@@ -77,7 +78,82 @@ for (const [stack, [agent, ...plugins]] of Object.entries(stacks)) {
     assert(!fs.existsSync(path.join(cwd, '.codex')));
     run(cwd, ['sync-project', '--check']);
   });
+
+  test('Antigravity usa los plugins y el contexto de ' + stack, (t) => {
+    const cwd = fixture(t);
+    run(cwd, ['init', '--antigravity', '--prefix', 'SL', '--stack', stack]);
+    assert.match(read(cwd, 'AGENTS.md'), new RegExp('Desarrollo: .*' + agent));
+    assert(fs.existsSync(path.join(cwd, '.claude/skills/project-profile/SKILL.md')));
+    for (const rel of ['GEMINI.md', '.gemini', '.agents', '.claude/settings.json']) {
+      assert(!fs.existsSync(path.join(cwd, rel)), rel);
+    }
+    // slas-laravel also bundles ATLAS for API projects; NEXO remains the monolith's development agent.
+    const allowed = ['lupa', 'thot', 'hermes', agent, ...(stack === 'monolith-inertia' ? ['atlas'] : [])].sort();
+    const bundled = plugins.flatMap((plugin) => {
+      const dir = path.join(root, 'dist/antigravity', plugin, 'agents');
+      return fs.existsSync(dir) ? fs.readdirSync(dir).map((file) => path.basename(file, '.md')) : [];
+    });
+    assert.deepEqual(bundled.sort(), allowed);
+    run(cwd, ['sync-project', '--check']);
+  });
 }
+
+test('Antigravity retira el mirror de Gemini y mantiene otros destinos y archivos locales', (t) => {
+  const cwd = fixture(t);
+  run(cwd, ['init', '--claude', '--prefix', 'SL', '--stack', 'laravel-api']);
+  const configPath = path.join(cwd, '.claude/ai-infra.json');
+  const config = JSON.parse(read(cwd, '.claude/ai-infra.json'));
+  delete config.distribution;
+  delete config.mirror;
+  fs.writeFileSync(configPath, JSON.stringify(config));
+  fs.writeFileSync(path.join(cwd, 'boost.json'), JSON.stringify({ agents: ['gemini', 'kiro', 'factory'] }));
+  const lockPath = path.join(cwd, '.ai-infra/mirror.lock.json');
+  const lock = JSON.parse(read(cwd, '.ai-infra/mirror.lock.json'));
+  for (const rel of ['GEMINI.md', '.gemini/agents/atlas.md', '.gemini/agents/thot.md']) {
+    const file = path.join(cwd, rel);
+    const content = '# anterior\n';
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+    lock.files[rel] = createHash('sha256').update(content).digest('hex').slice(0, 16);
+  }
+  fs.writeFileSync(lockPath, JSON.stringify(lock));
+  fs.appendFileSync(path.join(cwd, '.gemini/agents/thot.md'), '# local\n');
+  fs.writeFileSync(path.join(cwd, '.gemini/settings.json'), '{}');
+  const result = run(cwd, ['init', '--antigravity']);
+  assert.match(result.stdout, /Conservados[\s\S]*\.gemini\/agents\/thot\.md/);
+  assert.deepEqual(JSON.parse(read(cwd, '.claude/ai-infra.json')).mirror.targets, ['kiro', 'factory']);
+  for (const rel of ['GEMINI.md', '.gemini/agents/atlas.md']) assert(!fs.existsSync(path.join(cwd, rel)), rel);
+  assert.match(read(cwd, '.gemini/agents/thot.md'), /# local/);
+  assert.equal(read(cwd, '.gemini/settings.json'), '{}');
+  assert(fs.existsSync(path.join(cwd, '.agents/skills/review/SKILL.md')));
+  assert(fs.existsSync(path.join(cwd, '.kiro/agents/lupa.md')));
+  run(cwd, ['sync-project', '--check']);
+});
+
+test('hooks nativos de Antigravity usan sus herramientas y contrato JSON', (t) => {
+  const cwd = fixture(t);
+  run(cwd, ['init', '--antigravity', '--prefix', 'SL', '--stack', 'laravel-api']);
+  const core = path.join(root, 'dist/antigravity/slas-core');
+  const invoke = (action, toolCall, input = {}) => {
+    const result = spawnSync(process.execPath, ['./scripts/ai-infra.cjs', 'antigravity-' + action], {
+      cwd: core, encoding: 'utf8', input: JSON.stringify({ cwd, toolCall, ...input }),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  assert.equal(invoke('guard', { name: 'run_command', args: { CommandLine: 'git status' } }).decision, 'allow');
+  assert.equal(invoke('guard', { name: 'run_command', args: { CommandLine: 'gh pr create' } }).decision, 'deny');
+  assert.equal(invoke('guard', { name: 'run_command', args: { CommandLine: 'php artisan migrate' } }).decision, 'force_ask');
+  assert.equal(invoke('guard', { name: 'edit_file', args: { Path: '.env' } }).decision, 'deny');
+  assert.deepEqual(invoke('guard', { name: 'edit_file', args: { Path: '.env' } }, { cwd: null }), { decision: 'allow' });
+  assert.match(invoke('session-start').injectSteps[0].systemMessage.systemMessage, /laravel-api.*atlas/);
+  assert.deepEqual(invoke('post-edit'), {});
+  for (const agent of ['lupa', 'thot']) {
+    const frontmatter = read(core, 'agents/' + agent + '.md').split('---')[1];
+    assert.match(frontmatter, /commandExecutionPolicy: off/);
+    assert.doesNotMatch(frontmatter, /edit_file|write_file/);
+  }
+});
 
 test('migrar retira copias intactas y conserva archivos modificados', (t) => {
   const cwd = fixture(t);

@@ -3,7 +3,7 @@ name: sync
 description: "Sincroniza las reglas de trabajo y el contexto compartido del proyecto SLAS con los estándares de su stack."
 ---
 
-<!-- generado por ai-infra-code v0.2.0 desde slas-core:sync — no editar -->
+<!-- generado por ai-infra-code v0.3.0 desde slas-core:sync — no editar -->
 
 # Sincronizar rules de trabajo
 

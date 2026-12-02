@@ -1,5 +1,7 @@
 # ai-infra-code — Propuesta de arquitectura de agentes, skills, rules y hooks
 
+> Documento histórico. Para la distribución vigente de Antigravity y el retiro del espejo de Gemini CLI, consulta [la guía de Antigravity](ANTIGRAVITY.md).
+
 > Estado: v0.7 · 2026-11-14 · **Implementado como v0.1.0** (marketplace, 6 plugins, CLI `ai-infra`, hooks y espejo). Ningún proyecto migrado todavía. Estado real y hallazgos en §13.
 > Alcance: estandarizar la forma de trabajo con IA de SLAS para todos los proyectos y el equipo. **Base: Claude Code**, con espejo automático para otros entornos de IA (§11).
 

@@ -3,7 +3,7 @@ name: comment
 description: "Redacta el comment del Pull Request con la plantilla fija de 4 secciones (🎯 Objetivo, 🧩 Solución, 🧪 Cómo probar, 🚀 Cómo desplegar), con la rama y su recorrido en la cabecera y los pasos de despliegue detectados del diff contra la base de la rama. Lanza a THOT; entrega Markdown en el chat y nunca abre el PR."
 ---
 
-<!-- generado por ai-infra-code v0.2.0 desde slas-core:comment — no editar -->
+<!-- generado por ai-infra-code v0.3.0 desde slas-core:comment — no editar -->
 
 Cuando puedas delegar, usa el agente `thot` del proyecto. Aplica sus límites de trabajo también al ejecutar esta skill directamente.
 

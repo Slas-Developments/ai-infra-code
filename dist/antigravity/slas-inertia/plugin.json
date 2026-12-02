@@ -1,0 +1,10 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "slas-inertia",
+  "displayName": "SLAS inertia",
+  "version": "0.1.0",
+  "description": "Monolitos Laravel + Inertia + React: NEXO, arquitectura frontend Inertia, contrato props-tipos y review",
+  "author": {
+    "name": "SLAS Developments"
+  }
+}

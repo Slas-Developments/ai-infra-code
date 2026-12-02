@@ -66,7 +66,7 @@ Cada proyecto declara su flujo en `.claude/ai-infra.json`. Lee siempre este arch
 | `revert` | Deshacer un cambio ya mergeado | rama donde está el cambio | qa | esa misma rama | `revert` |
 
 - `sprint` = la rama del sprint activo (`sprintBranchPattern`). Si hay varias, pregunta cuál.
-- `chore` (IA): el diff solo puede tocar `.claude/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.ai-infra/`, el espejo (`.agents/`, `.codex/`, `.kiro/`, `.grok/`, `.factory/`, `.cursor/`, `.gemini/`, `.github/agents|instructions`, `.githooks/`), `boost.json` y `config/boost.php`. Si aparece código de la aplicación, sepáralo en otra rama. Tras el merge a `main`, sincroniza a mano `main` → `develop`, `qa` y ramas abiertas.
+- `chore` (IA): el diff solo puede tocar `.claude/`, `CLAUDE.md`, `AGENTS.md`, `.ai-infra/`, archivos de integración de IA (`.agents/`, `.codex/`, `.kiro/`, `.grok/`, `.factory/`, `.cursor/`, `.github/agents|instructions`, `.githooks/`), salidas obsoletas registradas en el lock, `boost.json` y `config/boost.php`. Si aparece código de la aplicación, sepáralo en otra rama. Tras el merge a `main`, sincroniza a mano `main` → `develop`, `qa` y ramas abiertas.
 - `bug` es alias de `fix`: la rama se crea siempre como `fix/…`.
 - Para `docs`, `test` y `style`, muestra las dos opciones de 1.er PR (`qa` o `develop`) y **la persona elige**.
 - `task` no tiene tipo de commit fijo: se decide por el diff (`refactor`, `chore`, `test`, `docs`; `feat` solo si el diff agrega funcionalidad visible).

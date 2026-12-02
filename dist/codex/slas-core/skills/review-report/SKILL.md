@@ -3,7 +3,7 @@ name: review-report
 description: "Plantilla única y obligatoria del reporte de code review de LUPA — veredicto con icono, tabla de bloqueantes de producción (§0), resumen, 🔴 Bloqueantes, 🟡 Sugerencias, deuda preexistente, checklist de merge armado con el §0 de los packs cargados y línea de cierre fija. Úsala siempre que LUPA entregue un review."
 ---
 
-<!-- generado por ai-infra-code v0.2.0 desde slas-core:review-report — no editar -->
+<!-- generado por ai-infra-code v0.3.0 desde slas-core:review-report — no editar -->
 
 # Reporte de review (formato único)
 

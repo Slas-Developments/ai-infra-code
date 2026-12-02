@@ -1,4 +1,4 @@
-# generado por ai-infra-code v0.2.0 desde slas-core:thot — no editar
+# generado por ai-infra-code v0.3.0 desde slas-core:thot — no editar
 name = "thot"
 description = "THOT (Textos de Historial, Objetivos y Trazabilidad). Redacta mensajes de commit (inglés y español) y el comment del PR a partir de la rama y el diff, siguiendo el flujo git de SLAS. Solo lee el repositorio y entrega texto en el chat; nunca ejecuta git commit, push ni gh pr."
 model_reasoning_effort = "low"

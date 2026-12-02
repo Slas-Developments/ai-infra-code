@@ -3,7 +3,7 @@ name: commit
 description: "Redacta el mensaje de commit del trabajo en curso a partir de la rama ({tipo}/{PREFIJO-número}) y del diff en stage (o del árbol de trabajo), en dos versiones listas para copiar, inglés y español, con formato tipo(CODIGO) + asunto + viñetas. Lanza a THOT; nunca ejecuta git commit."
 ---
 
-<!-- generado por ai-infra-code v0.2.0 desde slas-core:commit — no editar -->
+<!-- generado por ai-infra-code v0.3.0 desde slas-core:commit — no editar -->
 
 Cuando puedas delegar, usa el agente `thot` del proyecto. Aplica sus límites de trabajo también al ejecutar esta skill directamente.
 

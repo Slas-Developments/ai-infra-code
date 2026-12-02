@@ -1,4 +1,4 @@
-# generado por ai-infra-code v0.2.0 desde slas-core:hermes — no editar
+# generado por ai-infra-code v0.3.0 desde slas-core:hermes — no editar
 name = "hermes"
 description = "HERMES (Herramienta de Estructura de Ramas, Merges y Estrategia de Sprints). Crea ramas de trabajo con el formato {tipo}/{PREFIJO-número} desde la base correcta del catálogo git de SLAS, y reporta qué ramas están detrás de main. Nunca abre PR ni hace merge."
 model_reasoning_effort = "low"

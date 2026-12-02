@@ -21,3 +21,12 @@ jobs:
           node-version: 22
       - run: node --check plugins/slas-core/bin/ai-infra.cjs
       - run: node --test tests/native-distribution.test.cjs
+      - name: Validate Antigravity packages with the official loader
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --location https://antigravity.google/cli/install.sh --output "$RUNNER_TEMP/install-agy.sh"
+          bash "$RUNNER_TEMP/install-agy.sh" --dir "$RUNNER_TEMP/slas-agy"
+          for plugin in dist/antigravity/slas-*/; do
+            "$RUNNER_TEMP/slas-agy/agy" plugin validate --strict "$plugin"
+          done

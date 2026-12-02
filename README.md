@@ -2,7 +2,7 @@
 
 Infraestructura de IA para el desarrollo de código de **SLAS**.
 
-Es un **repositorio privado de plugins de SLAS**, con catálogos instalables para Claude Code y Codex. Los dos catálogos usan la misma fuente en `plugins/`. Cada persona instala el catálogo de su entorno y cada proyecto declara un stack. El espejo queda disponible para instalaciones heredadas.
+Es un **repositorio privado de plugins de SLAS** para Claude Code, Codex y Antigravity. Las tres distribuciones usan la misma fuente en `plugins/`. Cada persona instala los plugins de su entorno y cada proyecto declara un stack. El espejo queda disponible para instalaciones heredadas.
 
 Las versiones se declaran por plugin. Consulta [las convenciones](docs/CONVENTIONS.md) para mantener la fuente común y [la propuesta original](docs/PROPUESTA.md) para el historial del diseño.
 
@@ -78,6 +78,36 @@ Necesitas Codex CLI, Node ≥ 18, Git y acceso de lectura al repo privado. Cada 
    Abre una sesión nueva con `codex` desde esa raíz. Usa `/plugins` para comprobar los plugins habilitados y `/hooks` para revisar y confiar en los hooks de `slas-core`. Para revisar un PR abierto de la rama de trabajo, autentica `gh` y ejecuta `$pr-review #42` dentro de Codex con el número real.
 
 La [guía de Codex](docs/CODEX.md) cubre la instalación directa desde terminal, las actualizaciones y GitHub Actions.
+
+## Instalación paso a paso en Antigravity
+
+Necesitas Antigravity CLI (`agy`), Node ≥ 18, Git y acceso al repo privado. La [guía oficial de Google](https://antigravity.google/docs/getting-started?tab=cli) explica cómo instalar `agy` e iniciar sesión.
+
+1. **Instala el núcleo.** En PowerShell, desde la carpeta donde guardas tus repos:
+
+   ```powershell
+   git clone https://github.com/Slas-Developments/ai-infra-code.git
+   cd ai-infra-code
+   $env:AI_INFRA_ROOT = (Get-Location).Path
+   agy plugin install ./dist/antigravity/slas-core
+   ```
+
+2. **Prepara tu proyecto.** En esa misma terminal, entra a la raíz del proyecto donde vas a trabajar y ejecuta `agy`. Dentro del chat de Antigravity, escribe lo siguiente con el prefijo real del proyecto. Si el proyecto ya tiene un stack configurado, se reutiliza.
+
+   ```text
+   /slas-init FB
+   ```
+
+3. **Instala los plugins indicados por el stack.** Vuelve a PowerShell y repite el comando de instalación para cada plugin que indicó `/slas-init`. Este ejemplo es para una API Laravel:
+
+   ```powershell
+   agy plugin install "$env:AI_INFRA_ROOT/dist/antigravity/slas-laravel"
+   agy plugin list
+   ```
+
+4. **Comprueba los agentes.** Abre `agy` de nuevo desde tu proyecto y escribe `/agents` para ver los agentes disponibles. Puedes empezar con `/slas-review` para pedirle a LUPA que revise tu rama.
+
+La [guía de Antigravity](docs/ANTIGRAVITY.md) cubre la migración desde Gemini, las actualizaciones y la instalación en el IDE independiente.
 
 ## Instalación paso a paso en Claude Code
 
@@ -191,7 +221,7 @@ La adopción es **mantenimiento del entorno de IA**: la rama **nace de `main`** 
    git status --short
    ```
 
-   Solo deben aparecer `.claude/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.ai-infra/`, `.githooks/`, `.agents/`, `.codex/`, `.kiro/`, `.grok/`, `.factory/`, `.cursor/`, `.gemini/`, `.github/agents|instructions` y, si instalaste Boost, `boost.json`, `composer.json` y `composer.lock`.
+   Solo deben aparecer archivos de infraestructura de IA, salidas obsoletas retiradas por el lock y, si instalaste Boost, `boost.json`, `composer.json` y `composer.lock`.
 
 8. **Commit, push de la rama y PR manual a `main`.** Redacta el texto con `/slas-core:commit` y `/slas-core:comment`.
 
@@ -363,5 +393,6 @@ Los PR y los merges los hace siempre una persona: los hooks bloquean `gh pr crea
 - Al cambiar rules, sube la versión del plugin en su `plugin.json` y en la cabecera `rules-infra vX.Y.Z` de cada rule; los proyectos la reciben con `/slas-core:sync`.
 - Cambios en el CLI: `node --check plugins/slas-core/bin/ai-infra.cjs` y un smoke test en un repo temporal (init, dos `mirror`, `mirror --check`, commit).
 - Si cambian los plugins o el CLI, actualiza el catálogo de Codex con `node plugins/slas-core/bin/ai-infra.cjs build-codex`, compruébalo con `build-codex --check` e incluye los archivos generados en el mismo cambio.
+- Regenera también `dist/antigravity/` con `node plugins/slas-core/bin/ai-infra.cjs build-antigravity` y compruébalo con `build-antigravity --check`.
 - Ejecuta `node --test tests/native-distribution.test.cjs` para cruzar ambos catálogos contra los stacks y verificar la migración.
 - Registra los cambios en [CHANGELOG.md](CHANGELOG.md).
