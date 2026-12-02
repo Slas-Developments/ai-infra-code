@@ -5,8 +5,8 @@ description: "Prepara el contexto compartido de un proyecto SLAS, declara su sta
 
 <!-- generado por ai-infra-code v0.3.0 desde slas-core:init — no editar -->
 
-Desde la raíz del proyecto, ejecuta `codex plugin marketplace list --json`. Usa el campo `root` de la entrada registrada `slas-ai-infra-code` y ejecuta `node "<root>/plugins/slas-core/bin/ai-infra.cjs"` con los argumentos de abajo. Si el catálogo no está registrado, pide a la persona registrarlo primero. Reutiliza la copia que administra Codex.
-Para completar la instalación personal, ejecuta `install-codex-agents` con ese mismo CLI. Indica los plugins nativos correspondientes al stack para que la persona los instale desde `/plugins` o `codex plugin add`.
+Desde la raíz del proyecto, ejecuta `codex plugin marketplace list --json`. Usa el campo `root` de la entrada `slas-ai-infra-code` y ejecuta `node "<root>/plugins/slas-core/bin/ai-infra.cjs"` con los argumentos de abajo. Si Codex devuelve un error o JSON inválido, informa el fallo de la consulta. Si la lista válida no contiene SLAS, indica `codex plugin marketplace add Slas-Developments/ai-infra-code --ref main`.
+Usa `--update-plugins`: actualiza el marketplace, reutiliza los plugins instalados y agrega solo los que falten para el stack. El proyecto guarda la selección en `.codex/config.toml`. Después ejecuta `install-codex-agents` con ese mismo CLI.
 
 # Inicializar ai-infra-code en este proyecto
 
@@ -15,7 +15,7 @@ Argumentos: `<argumentos>`
 ## 1. Ejecutar el inicializador
 
 ```bash
-ai-infra init --codex --prefix <PREFIJO> [--stack <stack>] [--ref <rama-del-marketplace>]
+ai-infra init --codex --update-plugins --prefix <PREFIJO> [--stack <stack>] [--ref <rama-del-marketplace>]
 ```
 
 Si el comando `ai-infra` no está en el PATH, usa `node .ai-infra/bin/ai-infra.cjs` o la ruta del plugin.

@@ -553,6 +553,49 @@ const STACKS = {
   'react-native': { label: 'Móvil React Native + Expo', agent: 'nova', plugins: ['slas-core', 'slas-mobile'] },
 };
 
+const CODEX_PLUGINS_START = '# >>> SLAS: plugins del stack >>>';
+const CODEX_PLUGINS_END = '# <<< SLAS: plugins del stack <<<';
+
+function codexProjectConfig(current, selected) {
+  const start = current.indexOf(CODEX_PLUGINS_START);
+  const end = current.indexOf(CODEX_PLUGINS_END);
+  if ((start < 0) !== (end < 0) || (start >= 0 && end < start)) {
+    return fail('Bloque de plugins SLAS incompleto en .codex/config.toml. Corrige sus marcadores y vuelve a ejecutar init.');
+  }
+  const after = end + CODEX_PLUGINS_END.length;
+  const custom = start < 0 ? current : current.slice(0, start) + current.slice(after);
+  const names = [...new Set(Object.values(STACKS).flatMap(({ plugins }) => plugins))].sort();
+  if (custom.includes(CODEX_PLUGINS_START) || custom.includes(CODEX_PLUGINS_END) ||
+      names.some((name) => custom.split('\n').some((line) => !line.trimStart().startsWith('#') && line.includes(`${name}@${MARKETPLACE}`)))) {
+    return fail('Hay entradas SLAS fuera del bloque administrado en .codex/config.toml. Retira esas entradas para que init pueda aplicar el stack sin duplicarlas.');
+  }
+  const block = [CODEX_PLUGINS_START, ...names.flatMap((name) => [
+    '', `[plugins."${name}@${MARKETPLACE}"]`, `enabled = ${selected.includes(name)}`,
+  ]), '', CODEX_PLUGINS_END].join('\n');
+  if (start >= 0) return current.slice(0, start) + block + current.slice(after);
+  return current + (current ? (current.endsWith('\n') ? '\n' : '\n\n') : '') + block + '\n';
+}
+
+function updateCodexPlugins(selected) {
+  const run = (args) => {
+    const result = spawnSync('codex', ['plugin', ...args], {
+      cwd: os.homedir(), encoding: 'utf8', timeout: 120000, windowsHide: true,
+    });
+    if (result.status !== 0) return fail(`codex plugin ${args.join(' ')}: ${result.stderr?.trim() || result.error?.message || result.stdout?.trim() || 'falló'}`);
+    return result.stdout;
+  };
+  if (!configuredCodexMarketplace()) return fail(`No se pudo localizar ${MARKETPLACE} con codex plugin marketplace list --json.`);
+  run(['marketplace', 'upgrade', MARKETPLACE]);
+  const list = safeParse(run(['list', '--marketplace', MARKETPLACE, '--json', '--available']));
+  if (!Array.isArray(list?.installed) || !Array.isArray(list?.available)) return fail('Codex no devolvió el estado de los plugins del marketplace.');
+  for (const name of selected) {
+    const id = `${name}@${MARKETPLACE}`;
+    if (list.installed.some((plugin) => plugin.pluginId === id && plugin.installed)) continue;
+    if (!list.available.some((plugin) => plugin.pluginId === id)) return fail(`El marketplace no ofrece ${id}.`);
+    run(['add', id]);
+  }
+}
+
 // Primera frase (máx. ~160 caracteres): AGENTS.md tiene límite de 32 KiB en Codex; el detalle vive en cada agente espejado.
 function shortDescription(text) {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
@@ -607,6 +650,12 @@ async function cmdInit(args) {
   if (!args.prefix && !exists(configPath)) return fail('Falta --prefix (prefijo de tarea del proyecto, p. ej. FB).');
   const stack = args.stack ?? existing?.stack ?? await chooseStack(root);
   if (!Object.hasOwn(STACKS, stack)) return fail('Stack no reconocido (' + stack + '). Usa --stack ' + Object.keys(STACKS).join('|'));
+  if (args['update-plugins'] && !args.codex) return fail('--update-plugins requiere --codex.');
+  const codexPath = path.join(root, '.codex', 'config.toml');
+  const codexCurrent = readText(codexPath) || '';
+  const codexConfig = args.codex || codexCurrent.includes(CODEX_PLUGINS_START)
+    ? codexProjectConfig(codexCurrent, STACKS[stack].plugins) : null;
+  if (args['update-plugins']) updateCodexPlugins(STACKS[stack].plugins);
 
   // Rama de integración: develop por defecto; --release o detección de "dev" si develop no existe.
   const hasBranch = (b) => !!sh(`git rev-parse --verify --quiet refs/heads/${b}`, root) || !!sh(`git rev-parse --verify --quiet refs/remotes/origin/${b}`, root);
@@ -625,6 +674,7 @@ async function cmdInit(args) {
     config.mirror = { ...config.mirror, targets };
   }
   writeJson(configPath, config);
+  if (codexConfig !== null && codexConfig !== codexCurrent) writeText(codexPath, codexConfig);
 
   const settingsPath = path.join(root, '.claude', 'settings.json');
   const settings = readJson(settingsPath, {});
@@ -984,11 +1034,11 @@ function cmdBuildCodex(args) {
         }
         let adapted = codexText(body).trimStart();
         if (data.name === 'init' && core) {
-          adapted = adapted.replace('ai-infra init --claude', 'ai-infra init --codex')
+          adapted = adapted.replace('ai-infra init --claude', 'ai-infra init --codex --update-plugins')
             .split('\n').filter((line) => !line.startsWith('| `.claude/settings.json`')).join('\n');
           lines.push(
-            'Desde la raíz del proyecto, ejecuta `codex plugin marketplace list --json`. Usa el campo `root` de la entrada registrada `slas-ai-infra-code` y ejecuta `node "<root>/plugins/slas-core/bin/ai-infra.cjs"` con los argumentos de abajo. Si el catálogo no está registrado, pide a la persona registrarlo primero. Reutiliza la copia que administra Codex.',
-            'Para completar la instalación personal, ejecuta `install-codex-agents` con ese mismo CLI. Indica los plugins nativos correspondientes al stack para que la persona los instale desde `/plugins` o `codex plugin add`.',
+            'Desde la raíz del proyecto, ejecuta `codex plugin marketplace list --json`. Usa el campo `root` de la entrada `slas-ai-infra-code` y ejecuta `node "<root>/plugins/slas-core/bin/ai-infra.cjs"` con los argumentos de abajo. Si Codex devuelve un error o JSON inválido, informa el fallo de la consulta. Si la lista válida no contiene SLAS, indica `codex plugin marketplace add Slas-Developments/ai-infra-code --ref main`.',
+            'Usa `--update-plugins`: actualiza el marketplace, reutiliza los plugins instalados y agrega solo los que falten para el stack. El proyecto guarda la selección en `.codex/config.toml`. Después ejecuta `install-codex-agents` con ese mismo CLI.',
             '',
           );
         }
@@ -1200,7 +1250,7 @@ function cmdInstallCodexAgents(args) {
 
 const HELP = `ai-infra — infraestructura de IA de SLAS
 
-  ai-infra init --prefix FB [--stack ...] [--claude] [--codex] [--antigravity] Prepara el proyecto
+  ai-infra init --prefix FB [--stack ...] [--claude] [--codex [--update-plugins]] [--antigravity] Prepara el proyecto
   ai-infra build-antigravity [--check]                      Empaqueta los plugins Antigravity
   ai-infra build-codex [--check]                           Empaqueta el marketplace Codex
   ai-infra install-codex-agents [--dir <ruta>] [--check]    Instala los agentes personales
